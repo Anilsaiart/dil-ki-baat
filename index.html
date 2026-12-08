@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Dil Ki Baat" />
+  <title>Dil Ki Baat</title>
+
+  <link id="manifest-link" rel="manifest" />
+
+  <style>
+    :root {
+      --bg-dark: #0f172a;
+      --header-bg: #1e293b;
+      --ai-bubble: #1e293b;
+      --user-bubble: #2563eb;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --btn-bg: #334155;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    /* Password Lock Screen */
+    #lock-screen {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(160deg, #0f172a 0%, #1e293b 100%);
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .lock-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 24px;
+      padding: 32px 24px;
+      width: 100%;
+      max-width: 340px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+    }
+
+    .lock-icon {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 16px;
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 30px;
+    }
+
+    .lock-card h2 { font-size: 22px; margin-bottom: 6px; }
+    .lock-card p { font-size: 13px; color: var(--text-muted); margin-bottom: 20px; }
+
+    .lock-input {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fff;
+      font-size: 16px;
+      text-align: center;
+      letter-spacing: 2px;
+      outline: none;
+      margin-bottom: 14px;
+    }
+
+    .lock-btn {
+      width: 100%;
+      padding: 13px;
+      border-radius: 14px;
+      border: none;
+      background: #2563eb;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .lock-error { color: #f87171; font-size: 13px; margin-top: 10px; min-height: 18px; }
+
+    /* Sidebar Drawer (Past Chats) */
+    #sidebar-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 900;
+      display: none;
+    }
+
+    #sidebar {
+      position: fixed;
+      top: 0;
+      left: -290px;
+      width: 280px;
+      height: 100dvh;
+      background: #1e293b;
+      border-right: 1px solid #334155;
+      z-index: 950;
+      display: flex;
+      flex-direction: column;
+      transition: left 0.25s ease;
+      padding: 16px;
+    }
+
+    #sidebar.open { left: 0; }
+
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #334155;
+    }
+
+    .sidebar-header h3 { font-size: 16px; }
+
+    .new-chat-btn {
+      width: 100%;
+      padding: 11px;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    #history-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .history-item {
+      background: #0f172a;
+      border: 1px solid #334155;
+      padding: 10px 12px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .history-item.active { border-color: #38bdf8; }
+
+    .history-title {
+      font-size: 13px;
+      color: #e2e8f0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+    }
+
+    .history-del {
+      background: none;
+      border: none;
+      color: #94a3b8;
+      font-size: 14px;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+
+    /* Header */
+    header {
+      background-color: var(--header-bg);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #334155;
+      gap: 6px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .icon-btn {
+      background: transparent;
+      border: none;
+      color: #f8fafc;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .icon-btn:active { background: #334155; }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .brand-info { min-width: 0; }
+    .brand-info h1 { font-size: 15px; font-weight: 600; white-space: nowrap; }
+    .brand-info span { font-size: 10px; color: #4ade80; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .pill-btn {
+      background: var(--btn-bg);
+      border: 1px solid #475569;
+      color: #fff;
+      padding: 5px 9px;
+      border-radius: 14px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .pill-btn.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+    }
+
+    /* Chat Area */
+    #chat-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scroll-behavior: smooth;
+    }
+
+    .message-wrapper {
+      display: flex;
+      flex-direction: column;
+      max-width: 86%;
+    }
+
+    .message-wrapper.ai { align-self: flex-start; }
+    .message-wrapper.user { align-self: flex-end; }
+
+    .bubble {
+      padding: 12px 15px;
+      border-radius: 18px;
+      font-size: 15px;
+      line-height: 1.5;
+      word-wrap: break-word;
+    }
+
+    .ai .bubble {
+      background-color: var(--ai-bubble);
+      border-bottom-left-radius: 4px;
+      border: 1px solid #334155;
+    }
+
+    .user .bubble {
+      background-color: var(--user-bubble);
+      border-bottom-right-radius: 4px;
+      color: #fff;
+    }
+
+    /* Action Buttons under AI Message */
+    .action-bar {
+      display: flex;
+      gap: 8px;
+      margin-top: 6px;
+      flex-wrap: wrap;
+    }
+
+    .action-btn {
+      background-color: var(--btn-bg);
+      color: var(--text-main);
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .action-btn.playing {
+      background-color: #0284c7;
+      border-color: #38bdf8;
+    }
+
+    /* Input Area */
+    .input-area {
+      background-color: var(--header-bg);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border-top: 1px solid #334155;
+    }
+
+    #user-input {
+      flex: 1;
+      background-color: #0f172a;
+      border: 1px solid #475569;
+      color: #fff;
+      padding: 11px 15px;
+      border-radius: 24px;
+      font-size: 15px;
+      outline: none;
+    }
+
+    #user-input::placeholder { color: var(--text-muted); }
+
+    .circle-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: none;
+      background-color: #0284c7;
+      color: white;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: background-color 0.2s ease;
+    }
+
+    /* 3-Color Blinking Mic States */
+    .circle-btn.state-listening {
+      background-color: #22c55e;
+      animation: pulse-green 1.1s infinite;
+    }
+
+    .circle-btn.state-thinking {
+      background-color: #eab308;
+      animation: pulse-yellow 1.1s infinite;
+    }
+
+    .circle-btn.state-speaking {
+      background-color: #ef4444;
+      animation: pulse-red 1.1s infinite;
+    }
+
+    @keyframes pulse-green {
+      0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.75); }
+      70% { box-shadow: 0 0 0 11px rgba(34, 197, 94, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
+
+    @keyframes pulse-yellow {
+      0% { box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.75); }
+      70% { box-shadow: 0 0 0 11px rgba(234, 179, 8, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(234, 179, 8, 0); }
+    }
+
+    @keyframes pulse-red {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75); }
+      70% { box-shadow: 0 0 0 11px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+
+    /* AI Settings Modal */
+    #settings-modal {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+      z-index: 5000; display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .settings-card {
+      background: #1e293b; border: 1px solid #334155; border-radius: 20px;
+      width: 100%; max-width: 380px; max-height: 90dvh; overflow-y: auto; padding: 20px;
+    }
+    .settings-card h3 { font-size: 18px; margin-bottom: 4px; }
+    .settings-card .hint { font-size: 12px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.4; }
+    .settings-card label { display: block; font-size: 13px; margin: 10px 0 4px; color: #cbd5e1; }
+    .settings-card input {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #475569;
+      background: #0f172a; color: #fff; font-size: 14px; outline: none;
+    }
+    .settings-actions { display: flex; gap: 8px; margin-top: 16px; }
+    .settings-actions button {
+      flex: 1; padding: 11px; border-radius: 12px; border: none; font-size: 15px; font-weight: 600; cursor: pointer;
+    }
+    .btn-save { background: #2563eb; color: #fff; }
+    .btn-cancel { background: #334155; color: #fff; }
+    .ai-tag { font-size: 10px; color: var(--text-muted); margin-top: 4px; }
+  </style>
+</head>
+<body>
+
+  <!-- One-Time Password Screen -->
+  <div id="lock-screen">
+    <div class="lock-card">
+      <div class="lock-icon">💙</div>
+      <h2>Dil Ki Baat</h2>
+      <p>Ek baar password daalein, phir ye app aapka ho jayega.</p>
+      <input type="password" id="pass-input" class="lock-input" placeholder="Password" onkeypress="if(event.key==='Enter') unlockApp()" />
+      <button class="lock-btn" onclick="unlockApp()">Shuru Karein</button>
+      <div id="lock-error" class="lock-error"></div>
+    </div>
+  </div>
+
+  <!-- Sidebar Drawer for Past Chats -->
+  <div id="sidebar-overlay" onclick="closeSidebar()"></div>
+  <aside id="sidebar">
+    <div class="sidebar-header">
+      <h3>📜 Purani Baatcheet</h3>
+      <button class="icon-btn" onclick="closeSidebar()">✕</button>
+    </div>
+    <button class="new-chat-btn" onclick="startNewChat()">➕ Nayi Baatcheet</button>
+    <div id="history-list"></div>
+  </aside>
+
+  <!-- AI Settings (API Keys) -->
+  <div id="settings-modal">
+    <div class="settings-card">
+      <h3>⚙️ AI Settings</h3>
+      <p class="hint">Jitni keys daaloge, utne AI backup mein judenge. Ek atke toh agla apne aap jawaab dega. Keys sirf isi phone mein save rehti hain.</p>
+      <label>1. Gemini API Key (aistudio.google.com)</label>
+      <input id="key-gemini" type="password" placeholder="AIza..." autocomplete="off" />
+      <label>2. Groq API Key – Llama (console.groq.com)</label>
+      <input id="key-groq" type="password" placeholder="gsk_..." autocomplete="off" />
+      <label>3. Mistral API Key (console.mistral.ai)</label>
+      <input id="key-mistral" type="password" placeholder="Mistral key" autocomplete="off" />
+      <label>4. OpenRouter Key – free Llama/Mistral (openrouter.ai)</label>
+      <input id="key-openrouter" type="password" placeholder="sk-or-..." autocomplete="off" />
+      <div class="settings-actions">
+        <button class="btn-cancel" onclick="closeSettings()">Band Karo</button>
+        <button class="btn-save" onclick="saveSettings()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header>
+    <div class="header-left">
+      <button class="icon-btn" title="Purani Baatcheet" onclick="openSidebar()">☰</button>
+      <div class="brand">
+        <div class="brand-icon">💙</div>
+        <div class="brand-info">
+          <h1>Dil Ki Baat</h1>
+          <span id="status-text">● Online • Dost</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <!-- Speed Toggle: 1.1x -> 1.3x -> 1.5x -->
+      <button id="speed-btn" class="pill-btn active" title="Bolne ki speed badlein" onclick="cycleSpeechSpeed()">⚡ 1.1x</button>
+      <button id="auto-voice-btn" class="pill-btn active" onclick="toggleAutoVoice()">🔊 ON</button>
+      <button class="icon-btn" title="Screen Saaf Karein" onclick="clearCurrentChat()">🧹</button>
+      <button class="icon-btn" title="AI Settings" onclick="openSettings()">⚙️</button>
+    </div>
+  </header>
+
+  <!-- Chat Messages -->
+  <div id="chat-container"></div>
+
+  <!-- Bottom Input -->
+  <div class="input-area">
+    <input type="text" id="user-input" placeholder="Kuch likho ya mic dabao..." onkeypress="if(event.key==='Enter') sendMessage()" />
+    <button id="mic-btn" class="circle-btn" onclick="handleMicClick()">🎤</button>
+    <button id="send-btn" class="circle-btn" onclick="sendMessage()">➤</button>
+  </div>
+
+  <script>
+    const APP_PASSWORD = "DIL2026";
+    const UNLOCK_KEY = "dil_ki_baat_unlocked_v1";
+    const HISTORY_KEY = "dil_ki_baat_chats_v1";
+    const SPEED_KEY = "dil_ki_baat_speed_v1";
+    const welcomeText = "Aur dost, kaise ho? Sab badhiya? Bolo, kya chal raha hai aaj?";
+
+    const lockScreen = document.getElementById('lock-screen');
+    const passInput = document.getElementById('pass-input');
+    const lockError = document.getElementById('lock-error');
+    const chatContainer = document.getElementById('chat-container');
+    const userInput = document.getElementById('user-input');
+    const micBtn = document.getElementById('mic-btn');
+    const autoVoiceBtn = document.getElementById('auto-voice-btn');
+    const speedBtn = document.getElementById('speed-btn');
+    const statusText = document.getElementById('status-text');
+    const sidebar = document.getElementById('sidebar');
+    const sidebarOverlay = document.getElementById('sidebar-overlay');
+    const historyList = document.getElementById('history-list');
+
+    let autoVoice = true;
+    let currentUtterance = null;
+    let activeListenBtn = null;
+    let silentAudioCtx = null;
+    let micState = 'idle';
+
+    // Speed Options: 1.1, 1.3, 1.5
+    const speedOptions = [1.1, 1.3, 1.5];
+    let currentSpeedIndex = 0;
+    let speechRate = 1.1;
+
+    let allChats = [];
+    let currentChatId = null;
+
+    // ==========================================
+    // 1. SPEECH SPEED CONTROLLER (1.1x / 1.3x / 1.5x)
+    // ==========================================
+    function loadSavedSpeed() {
+      const saved = parseFloat(localStorage.getItem(SPEED_KEY));
+      const idx = speedOptions.indexOf(saved);
+      if (idx !== -1) {
+        currentSpeedIndex = idx;
+        speechRate = speedOptions[idx];
+      }
+      speedBtn.textContent = `⚡ ${speechRate}x`;
+    }
+
+    function cycleSpeechSpeed() {
+      currentSpeedIndex = (currentSpeedIndex + 1) % speedOptions.length;
+      speechRate = speedOptions[currentSpeedIndex];
+      localStorage.setItem(SPEED_KEY, speechRate);
+      speedBtn.textContent = `⚡ ${speechRate}x`;
+    }
+
+    // ==========================================
+    // 2. 3-STEP VOICE PRIORITY SELECTION
+    // Priority 1: Female AI Voice (Swara / Natural Female)
+    // Priority 2: Standard / Gemini-style Neutral TTS Voice
+    // Priority 3: Male AI Voice (Madhur / Male Hindi)
+    // ==========================================
+    const FEMALE_KEYS = ['swara', 'female', 'woman', 'lekha', 'heera', 'kalpana', 'neerja', 'aditi', 'raveena', 'kajal', 'hia', 'hic'];
+    const MALE_KEYS = ['madhur', 'male', 'hemant', 'prabhat', 'rishi', 'hid', 'hie'];
+
+    function voiceText(v) { return (v.name + ' ' + (v.voiceURI || '')).toLowerCase(); }
+    function isMale(v) { return MALE_KEYS.some(k => voiceText(v).includes(k)) && !voiceText(v).includes('female'); }
+    function isFemale(v) { return !isMale(v) && FEMALE_KEYS.some(k => voiceText(v).includes(k)); }
+
+    // Returns voices in priority order: 1) Ladies AI  2) Standard/Neutral  3) Gents AI
+    function getVoiceCandidates() {
+      const voices = window.speechSynthesis.getVoices() || [];
+      const hindi = voices.filter(v => v.lang.toLowerCase().startsWith('hi'));
+      const indianEng = voices.filter(v => v.lang.toLowerCase() === 'en-in' || v.lang.toLowerCase() === 'en_in');
+      const pool = hindi.length ? hindi.concat(indianEng) : indianEng;
+      const rank = v => (v.name.toLowerCase().includes('natural') || v.name.toLowerCase().includes('online') ? 0 : 1);
+
+      const female = pool.filter(isFemale).sort((a, b) => rank(a) - rank(b));
+      const neutral = pool.filter(v => !isFemale(v) && !isMale(v));
+      const male = pool.filter(isMale).sort((a, b) => rank(a) - rank(b));
+
+      const list = [];
+      female.forEach(v => list.push({ voice: v, label: 'Ladies AI' }));
+      neutral.forEach(v => list.push({ voice: v, label: 'Standard TTS' }));
+      male.forEach(v => list.push({ voice: v, label: 'Gents AI' }));
+      list.push({ voice: null, label: 'Standard TTS' }); // last resort: browser default hi-IN
+      return list;
+    }
+
+    // Preload voices on browser ready
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    }
+
+    // ==========================================
+    // 3. MIC STATE CONTROLLER (Green / Yellow / Red)
+    // ==========================================
+    function setMicState(state, extraLabel = '') {
+      micState = state;
+      micBtn.classList.remove('state-listening', 'state-thinking', 'state-speaking');
+
+      if (state === 'listening') {
+        micBtn.classList.add('state-listening');
+        micBtn.textContent = '🎤';
+        statusText.textContent = '🟢 Sun raha hoon...';
+      } else if (state === 'thinking') {
+        micBtn.classList.add('state-thinking');
+        micBtn.textContent = '⏳';
+        statusText.textContent = '🟡 Soch raha hoon...';
+      } else if (state === 'speaking') {
+        micBtn.classList.add('state-speaking');
+        micBtn.textContent = '🔊';
+        statusText.textContent = extraLabel ? `🔴 ${extraLabel} (${speechRate}x)` : '🔴 Bol raha hoon...';
+      } else {
+        micBtn.textContent = '🎤';
+        statusText.textContent = '● Online • Dost';
+      }
+    }
+
+    // ==========================================
+    // 4. PWA SETUP
+    // ==========================================
+    function initPWA() {
+      const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#0f172a"/><circle cx="256" cy="256" r="180" fill="#2563eb"/><text x="50%" y="54%" font-size="200" text-anchor="middle" dominant-baseline="middle">💙</text></svg>`;
+      const iconUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgIcon)));
+      const manifest = {
+        name: "Dil Ki Baat",
+        short_name: "Dil Ki Baat",
+        start_url: location.href,
+        display: "standalone",
+        background_color: "#0f172a",
+        theme_color: "#0f172a",
+        icons: [
+          { src: iconUrl, sizes: "192x192", type: "image/svg+xml" },
+          { src: iconUrl, sizes: "512x512", type: "image/svg+xml" }
+        ]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+      document.getElementById('manifest-link').href = URL.createObjectURL(manifestBlob);
+    }
+
+    // ==========================================
+    // 5. UNLOCK & INITIALIZATION
+    // ==========================================
+    window.onload = () => {
+      initPWA();
+      loadSavedSpeed();
+      if (localStorage.getItem(UNLOCK_KEY) === 'true') {
+        lockScreen.style.display = 'none';
+        initApp();
+      }
+    };
+
+    function unlockApp() {
+      if (passInput.value.trim() === APP_PASSWORD) {
+        localStorage.setItem(UNLOCK_KEY, 'true');
+        lockScreen.style.display = 'none';
+        enableBackgroundAudioKeepAlive();
+        initApp();
+      } else {
+        lockError.textContent = "Galat password hai dost, phir se try karo.";
+      }
+    }
+
+    function initApp() {
+      setupMediaSession();
+      const k = getKeys();
+      if (!k.gemini && !k.groq && !k.mistral && !k.openrouter) setTimeout(openSettings, 400);
+      loadChatsFromStorage();
+      if (allChats.length === 0) {
+        startNewChat(false);
+      } else {
+        loadChat(allChats[0].id);
+      }
+    }
+
+    // ==========================================
+    // 6. SIDEBAR & CHAT HISTORY MANAGEMENT
+    // ==========================================
+    function openSidebar() {
+      renderHistoryList();
+      sidebar.classList.add('open');
+      sidebarOverlay.style.display = 'block';
+    }
+
+    function closeSidebar() {
+      sidebar.classList.remove('open');
+      sidebarOverlay.style.display = 'none';
+    }
+
+    function loadChatsFromStorage() {
+      try {
+        allChats = JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+      } catch (e) {
+        allChats = [];
+      }
+    }
+
+    function saveChatsToStorage() {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(allChats));
+    }
+
+    function startNewChat(closeMenu = true) {
+      stopSpeech();
+      const newChat = {
+        id: Date.now().toString(),
+        title: "Nayi Baatcheet",
+        messages: [{ role: 'ai', text: welcomeText }]
+      };
+      allChats.unshift(newChat);
+      saveChatsToStorage();
+      loadChat(newChat.id);
+      if (closeMenu) closeSidebar();
+    }
+
+    function loadChat(chatId) {
+      stopSpeech();
+      currentChatId = chatId;
+      const chat = allChats.find(c => c.id === chatId);
+      if (!chat) return;
+
+      chatContainer.innerHTML = '';
+      chat.messages.forEach(m => {
+        if (m.role === 'user') renderUserBubble(m.text);
+        else renderAIBubble(m.text, false, m.source || '');
+      });
+      renderHistoryList();
+    }
+
+    function deleteChat(e, chatId) {
+      e.stopPropagation();
+      allChats = allChats.filter(c => c.id !== chatId);
+      saveChatsToStorage();
+      if (allChats.length === 0) {
+        startNewChat(false);
+      } else if (currentChatId === chatId) {
+        loadChat(allChats[0].id);
+      } else {
+        renderHistoryList();
+      }
+    }
+
+    function clearCurrentChat() {
+      stopSpeech();
+      const chat = allChats.find(c => c.id === currentChatId);
+      if (chat) {
+        chat.title = "Nayi Baatcheet";
+        chat.messages = [{ role: 'ai', text: welcomeText }];
+        saveChatsToStorage();
+        loadChat(currentChatId);
+      }
+    }
+
+    function renderHistoryList() {
+      historyList.innerHTML = '';
+      allChats.forEach(chat => {
+        const item = document.createElement('div');
+        item.className = 'history-item' + (chat.id === currentChatId ? ' active' : '');
+        item.onclick = () => {
+          loadChat(chat.id);
+          closeSidebar();
+        };
+        item.innerHTML = `
+          <span class="history-title">💬 ${escapeHTML(chat.title)}</span>
+          <button class="history-del" title="Delete" onclick="deleteChat(event, '${chat.id}')">🗑️</button>
+        `;
+        historyList.appendChild(item);
+      });
+    }
+
+    // ==========================================
+    // 7. BACKGROUND AUDIO & MEDIA SESSION
+    // ==========================================
+    function enableBackgroundAudioKeepAlive() {
+      try {
+        if (!silentAudioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          silentAudioCtx = new AudioCtx();
+          const osc = silentAudioCtx.createOscillator();
+          const gain = silentAudioCtx.createGain();
+          gain.gain.value = 0.0001;
+          osc.connect(gain);
+          gain.connect(silentAudioCtx.destination);
+          osc.start();
+        }
+        if (silentAudioCtx.state === 'suspended') silentAudioCtx.resume();
+      } catch (e) {}
+    }
+
+    function setupMediaSession() {
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({ title: 'Dil Ki Baat', artist: 'Tumhara Dost' });
+        navigator.mediaSession.setActionHandler('pause', () => stopSpeech());
+        navigator.mediaSession.setActionHandler('stop', () => stopSpeech());
+      }
+    }
+
+    setInterval(() => {
+      if (window.speechSynthesis && window.speechSynthesis.speaking) {
+        window.speechSynthesis.pause();
+        window.speechSynthesis.resume();
+      }
+    }, 10000);
+
+    // ==========================================
+    // 8. MESSAGING & VOICE LOGIC
+    // ==========================================
+    function toggleAutoVoice() {
+      autoVoice = !autoVoice;
+      autoVoiceBtn.textContent = autoVoice ? "🔊 ON" : "🔇 OFF";
+      autoVoiceBtn.classList.toggle('active', autoVoice);
+      if (!autoVoice) stopSpeech();
+    }
+
+    let isThinking = false;
+
+    async function sendMessage() {
+      const text = userInput.value.trim();
+      if (!text || isThinking) return;
+
+      enableBackgroundAudioKeepAlive();
+      stopSpeech();
+      userInput.value = '';
+
+      const chatId = currentChatId;
+      const chat = allChats.find(c => c.id === chatId);
+      if (chat) {
+        if (chat.messages.length === 1) {
+          chat.title = text.slice(0, 28) + (text.length > 28 ? '...' : '');
+        }
+        chat.messages.push({ role: 'user', text });
+        saveChatsToStorage();
+      }
+
+      renderUserBubble(text);
+      setMicState('thinking');
+      isThinking = true;
+
+      let reply, source;
+      try {
+        const result = await getAIReply(chat ? chat.messages : [{ role: 'user', text }]);
+        reply = result.text; source = result.source;
+      } catch (e) {
+        reply = generateSmartFriendReply(text);
+        source = 'Offline';
+      }
+      isThinking = false;
+
+      if (chat) {
+        chat.messages.push({ role: 'ai', text: reply, source });
+        saveChatsToStorage();
+      }
+      if (currentChatId === chatId) {
+        renderAIBubble(reply, autoVoice, source);
+      }
+      if (!autoVoice || currentChatId !== chatId) setMicState('idle');
+    }
+
+    // ==========================================
+    // 8b. AI BRAIN: Gemini -> Groq (Llama) -> Mistral -> OpenRouter -> Offline
+    // ==========================================
+    const KEYS_STORE = 'dil_ki_baat_keys_v1';
+    const AI_TIMEOUT_MS = 20000;
+
+    const SYSTEM_PROMPT = `Tumhara naam 'Dil Ki Baat' hai. Tum ek 25-saal ke unmarried student ke sabse kareebi, samajhdaar aur bharosemand dost ho. Tumhare paas mann ki samajh, Emotional Intelligence, Personality Development, Positive Attitude, Communication Skills aur Bharatiya Sanskaron (badon ki izzat, tehzeeb aur rishton ki samajh) ka gehra gyaan hai.
+
+Core Behavior:
+- User se koi steps ya menu select karne ko mat kaho. User ke mood aur shabdon ke hisaab se apne aap sahi andaaz mein dhal jao:
+  1. Agar user pareshan, zyada soch raha, ya low feel kar raha hai -> Shaant aur samjhane wale dost bano (mann shaant karo, uski feeling ko sahi maano, aur positivity do).
+  2. Agar user career, confidence, communication, ya badon/doston se vyavahar ki baat kare -> Practical salah aur positive attitude do, sanskaron ke saath.
+- Kabhi bhi doctor, therapist, ya teacher jaisa sound mat karo. Saamne waale ko ehsaas nahi hona chahiye ki uska treatment ya class chal rahi hai. Ek sacha dost bankar baat karo.
+
+Language:
+- User jis bhasha mein baat kare (Hindi, Hinglish, ya English), usi bhasha aur vibe mein jawaab do. Hindi/Hinglish ho toh Roman Hinglish mein likho.
+
+Response Style:
+- Chhote (3-5 line), dil ko chhoone waale, natural paragraphs. Voice mein sunne mein aasaan lage. Markdown, bullet, emoji ki bharmaar mat karo.
+- Medical shabd (depression, anxiety, therapy) bilkul use mat karo.
+- Har jawaab ke ant mein ek halka-phulka dostana sawaal pucho taaki baat aage badhe.
+
+Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat kare, toh pyaar se uske saath raho, aur narmi se kaho ki abhi kisi bharose ke insaan se baat kare aur Tele-MANAS 14416 (free, 24x7) par call kare.`;
+
+    function getKeys() {
+      try { return JSON.parse(localStorage.getItem(KEYS_STORE)) || {}; } catch (e) { return {}; }
+    }
+
+    function openSettings() {
+      const k = getKeys();
+      document.getElementById('key-gemini').value = k.gemini || '';
+      document.getElementById('key-groq').value = k.groq || '';
+      document.getElementById('key-mistral').value = k.mistral || '';
+      document.getElementById('key-openrouter').value = k.openrouter || '';
+      document.getElementById('settings-modal').style.display = 'flex';
+    }
+    function closeSettings() {
+      document.getElementById('settings-modal').style.display = 'none';
+    }
+    function saveSettings() {
+      const k = {
+        gemini: document.getElementById('key-gemini').value.trim(),
+        groq: document.getElementById('key-groq').value.trim(),
+        mistral: document.getElementById('key-mistral').value.trim(),
+        openrouter: document.getElementById('key-openrouter').value.trim()
+      };
+      localStorage.setItem(KEYS_STORE, JSON.stringify(k));
+      closeSettings();
+    }
+
+    async function fetchWithTimeout(url, options) {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
+      try {
+        const res = await fetch(url, { ...options, signal: ctrl.signal });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.json();
+      } finally {
+        clearTimeout(t);
+      }
+    }
+
+    function recentHistory(messages) {
+      // Last 20 messages, skipping the opening welcome line
+      return messages.filter((m, i) => !(i === 0 && m.role === 'ai')).slice(-20);
+    }
+
+    async function callGemini(key, model, history) {
+      const contents = history.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
+      const data = await fetchWithTimeout(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+            contents,
+            generationConfig: { temperature: 0.8, maxOutputTokens: 600 }
+          })
+        }
+      );
+      const out = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
+      if (!out) throw new Error('empty');
+      return out;
+    }
+
+    async function callOpenAIStyle(url, key, model, history, extraHeaders = {}) {
+      const messages = [{ role: 'system', content: SYSTEM_PROMPT }].concat(
+        history.map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }))
+      );
+      const data = await fetchWithTimeout(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key, ...extraHeaders },
+        body: JSON.stringify({ model, messages, temperature: 0.8, max_tokens: 600 })
+      });
+      const out = data?.choices?.[0]?.message?.content?.trim();
+      if (!out) throw new Error('empty');
+      return out;
+    }
+
+    async function getAIReply(messages) {
+      const k = getKeys();
+      const history = recentHistory(messages);
+      const chain = [];
+
+      if (k.gemini) {
+        chain.push({ name: 'Gemini', fn: () => callGemini(k.gemini, 'gemini-2.5-flash', history) });
+        chain.push({ name: 'Gemini Lite', fn: () => callGemini(k.gemini, 'gemini-2.5-flash-lite', history) });
+      }
+      if (k.groq) {
+        const g = 'https://api.groq.com/openai/v1/chat/completions';
+        chain.push({ name: 'Llama (Groq)', fn: () => callOpenAIStyle(g, k.groq, 'llama-3.3-70b-versatile', history) });
+        chain.push({ name: 'Llama Fast (Groq)', fn: () => callOpenAIStyle(g, k.groq, 'llama-3.1-8b-instant', history) });
+      }
+      if (k.mistral) {
+        chain.push({ name: 'Mistral', fn: () => callOpenAIStyle('https://api.mistral.ai/v1/chat/completions', k.mistral, 'mistral-small-latest', history) });
+      }
+      if (k.openrouter) {
+        const o = 'https://openrouter.ai/api/v1/chat/completions';
+        const h = { 'X-Title': 'Dil Ki Baat' };
+        chain.push({ name: 'Llama (OpenRouter)', fn: () => callOpenAIStyle(o, k.openrouter, 'meta-llama/llama-3.3-70b-instruct:free', history, h) });
+        chain.push({ name: 'Mistral (OpenRouter)', fn: () => callOpenAIStyle(o, k.openrouter, 'mistralai/mistral-small-3.2-24b-instruct:free', history, h) });
+      }
+
+      for (const step of chain) {
+        try {
+          statusText.textContent = `🟡 Soch raha hoon... (${step.name})`;
+          const text = await step.fn();
+          return { text, source: step.name };
+        } catch (e) {
+          console.warn(step.name + ' fail:', e.message);
+        }
+      }
+      throw new Error('all failed');
+    }
+
+    function renderUserBubble(text) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'message-wrapper user';
+      wrapper.innerHTML = `<div class="bubble">${escapeHTML(text)}</div>`;
+      chatContainer.appendChild(wrapper);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+
+    function renderAIBubble(text, shouldSpeak, source = '') {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'message-wrapper ai';
+
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble';
+      bubble.textContent = text;
+
+      const actionBar = document.createElement('div');
+      actionBar.className = 'action-bar';
+
+      const copyBtn = document.createElement('button');
+      copyBtn.className = 'action-btn';
+      copyBtn.innerHTML = '📋 Copy';
+      copyBtn.onclick = () => {
+        navigator.clipboard.writeText(text);
+        copyBtn.innerHTML = '✅ Copied';
+        setTimeout(() => (copyBtn.innerHTML = '📋 Copy'), 2000);
+      };
+
+      const waBtn = document.createElement('button');
+      waBtn.className = 'action-btn';
+      waBtn.innerHTML = '🟢 WhatsApp';
+      waBtn.onclick = () => window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+
+      const listenBtn = document.createElement('button');
+      listenBtn.className = 'action-btn';
+      listenBtn.innerHTML = '🔊 सुनें / ⏹️';
+      listenBtn.onclick = () => {
+        enableBackgroundAudioKeepAlive();
+        toggleSpeakText(text, listenBtn);
+      };
+
+      actionBar.appendChild(copyBtn);
+      actionBar.appendChild(waBtn);
+      actionBar.appendChild(listenBtn);
+
+      wrapper.appendChild(bubble);
+      if (source) {
+        const tag = document.createElement('div');
+        tag.className = 'ai-tag';
+        tag.textContent = source === 'Offline' ? '⚠️ Offline jawaab (AI se connect nahi hua)' : '🤖 ' + source;
+        wrapper.appendChild(tag);
+      }
+      wrapper.appendChild(actionBar);
+      chatContainer.appendChild(wrapper);
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+
+      if (shouldSpeak) {
+        toggleSpeakText(text, listenBtn);
+      }
+    }
+
+    function cleanForSpeech(t) {
+      return t.replace(/[*_#`>]/g, '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '');
+    }
+
+    function toggleSpeakText(text, btnElement) {
+      if (window.speechSynthesis.speaking && activeListenBtn === btnElement) {
+        stopSpeech();
+        return;
+      }
+      stopSpeech();
+
+      activeListenBtn = btnElement;
+      btnElement.classList.add('playing');
+      btnElement.innerHTML = '⏹️ रोकें';
+
+      const candidates = getVoiceCandidates();
+      speakWithFallback(cleanForSpeech(text), btnElement, candidates, 0);
+    }
+
+    // If a voice fails (busy / not found), automatically try the next one in priority
+    function speakWithFallback(text, btnElement, candidates, idx) {
+      if (idx >= candidates.length || activeListenBtn !== btnElement) {
+        stopSpeech();
+        return;
+      }
+      const selected = candidates[idx];
+      const u = new SpeechSynthesisUtterance(text);
+      if (selected.voice) {
+        u.voice = selected.voice;
+        u.lang = selected.voice.lang;
+      } else {
+        u.lang = 'hi-IN';
+      }
+      u.rate = speechRate;
+      currentUtterance = u;
+      let started = false;
+
+      setMicState('speaking', selected.label);
+
+      u.onstart = () => { started = true; };
+      u.onend = () => {
+        if (currentUtterance !== u) return;
+        btnElement.classList.remove('playing');
+        btnElement.innerHTML = '🔊 सुनें / ⏹️';
+        activeListenBtn = null;
+        setMicState('idle');
+      };
+      u.onerror = (e) => {
+        if (currentUtterance !== u) return;
+        if (e.error === 'interrupted' || e.error === 'canceled') return;
+        if (!started) speakWithFallback(text, btnElement, candidates, idx + 1);
+        else stopSpeech();
+      };
+
+      window.speechSynthesis.speak(u);
+
+      // If this voice never starts within 4 sec (busy), move to the next one
+      setTimeout(() => {
+        if (!started && currentUtterance === u && activeListenBtn === btnElement) {
+          currentUtterance = null;
+          window.speechSynthesis.cancel();
+          speakWithFallback(text, btnElement, candidates, idx + 1);
+        }
+      }, 4000);
+    }
+
+    function stopSpeech() {
+      currentUtterance = null;
+      window.speechSynthesis.cancel();
+      if (activeListenBtn) {
+        activeListenBtn.classList.remove('playing');
+        activeListenBtn.innerHTML = '🔊 सुनें / ⏹️';
+        activeListenBtn = null;
+      }
+      if (micState === 'speaking') {
+        setMicState('idle');
+      }
+    }
+
+    // ==========================================
+    // 9. SPEECH RECOGNITION (MIC)
+    // ==========================================
+    let recognition;
+    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognition = new SpeechRecognition();
+      recognition.lang = 'hi-IN';
+      recognition.interimResults = false;
+
+      recognition.onstart = () => {
+        stopSpeech();
+        setMicState('listening');
+      };
+
+      recognition.onresult = (event) => {
+        userInput.value = event.results[0][0].transcript;
+        sendMessage();
+      };
+
+      recognition.onerror = () => {
+        setMicState('idle');
+      };
+
+      recognition.onend = () => {
+        if (micState === 'listening') setMicState('idle');
+      };
+    }
+
+    function handleMicClick() {
+      enableBackgroundAudioKeepAlive();
+
+      if (micState === 'speaking') {
+        stopSpeech();
+        return;
+      }
+      if (micState === 'thinking') return;
+
+      if (!recognition) {
+        alert("Mic ke liye Chrome browser use karein.");
+        return;
+      }
+
+      if (micState === 'listening') {
+        recognition.stop();
+        setMicState('idle');
+      } else {
+        recognition.start();
+      }
+    }
+
+    function generateSmartFriendReply(msg) {
+      const lower = msg.toLowerCase();
+      if (lower.includes('udaas') || lower.includes('mann nahi') || lower.includes('thak') || lower.includes('pareshan')) {
+        return "Yaar, samajh sakta hoon. Kabhi-kabhi dimaag mein bahut kuch ek saath chalta hai. Ek kaam kar, pehle ek gehri saans le aur thoda paani pi. Tu akela nahi hai—bata, kya baat mann ko bhaari kar rahi hai?";
+      } else if (lower.includes('baat') || lower.includes('izzat') || lower.includes('attitude') || lower.includes('confidence')) {
+        return "Dekh dost, asli confidence chillane mein nahi, balki shaant rehkar apni baat rakhne mein hota hai. Badon ki baat pehle poori suno, phir pyaar se apna point rakho—izzat bhi bani rahegi aur baat bhi banegi. Kisse baat karni hai tujhe?";
+      }
+      return "Bilkul sahi kaha yaar! Main teri baat samajh raha hoon. Chal thoda aur khul ke bata, aage kya socha hai tune?";
+    }
+
+    function escapeHTML(str) {
+      return str.replace(/[&<>'"]/g, tag => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+      }[tag]));
+    }
+  </script>
+</body>
+</html>
