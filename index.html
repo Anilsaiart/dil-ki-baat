@@ -255,7 +255,7 @@
     }
 
     .brand-info { min-width: 0; }
-    .brand-info h1 { font-size: 15px; font-weight: 600; white-space: nowrap; }
+    .brand-info h1 { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .brand-info span { font-size: 10px; color: #4ade80; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
     .header-right {
@@ -444,6 +444,23 @@
     .btn-save { background: #2563eb; color: #fff; }
     .btn-cancel { background: #334155; color: #fff; }
     .ai-tag { font-size: 10px; color: var(--text-muted); margin-top: 4px; }
+
+    /* Small phones: keep every header button visible */
+    @media (max-width: 420px) {
+      .brand-icon { display: none; }
+      header { padding: 8px 8px; }
+      .header-right { gap: 3px; }
+      .icon-btn { font-size: 18px; padding: 4px 4px; }
+      .pill-btn { padding: 5px 7px; }
+    }
+    .settings-card a.getkey { font-size: 11px; color: #38bdf8; display: inline-block; margin-top: 4px; text-decoration: none; }
+    .settings-card select {
+      width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid #475569;
+      background: #0f172a; color: #fff; font-size: 14px; outline: none;
+    }
+    .settings-card hr { border: none; border-top: 1px solid #334155; margin: 16px 0 6px; }
+    .btn-test { margin-top: 8px; width: 100%; padding: 9px; border-radius: 10px; border: 1px solid #475569; background: #334155; color: #fff; font-size: 14px; }
+    .sidebar-settings-btn { margin-top: 8px; }
   </style>
 </head>
 <body>
@@ -468,6 +485,7 @@
       <button class="icon-btn" onclick="closeSidebar()">✕</button>
     </div>
     <button class="new-chat-btn" onclick="startNewChat()">➕ Nayi Baatcheet</button>
+    <button class="new-chat-btn sidebar-settings-btn" onclick="closeSidebar(); openSettings();">⚙️ API Keys & Awaaz</button>
     <div id="history-list"></div>
   </aside>
 
@@ -478,12 +496,22 @@
       <p class="hint">Jitni keys daaloge, utne AI backup mein judenge. Ek atke toh agla apne aap jawaab dega. Keys sirf isi phone mein save rehti hain.</p>
       <label>1. Gemini API Key (aistudio.google.com)</label>
       <input id="key-gemini" type="password" placeholder="AIza..." autocomplete="off" />
+      <a class="getkey" href="https://aistudio.google.com/app/apikey" target="_blank">🔑 Yahan se free key lo →</a>
       <label>2. Groq API Key – Llama (console.groq.com)</label>
       <input id="key-groq" type="password" placeholder="gsk_..." autocomplete="off" />
+      <a class="getkey" href="https://console.groq.com/keys" target="_blank">🔑 Yahan se free key lo →</a>
       <label>3. Mistral API Key (console.mistral.ai)</label>
       <input id="key-mistral" type="password" placeholder="Mistral key" autocomplete="off" />
+      <a class="getkey" href="https://console.mistral.ai/api-keys" target="_blank">🔑 Yahan se free key lo →</a>
       <label>4. OpenRouter Key – free Llama/Mistral (openrouter.ai)</label>
       <input id="key-openrouter" type="password" placeholder="sk-or-..." autocomplete="off" />
+      <a class="getkey" href="https://openrouter.ai/settings/keys" target="_blank">🔑 Yahan se free key lo →</a>
+
+      <hr />
+      <h3>🔊 Awaaz (Voice)</h3>
+      <p class="hint">Awaaz aapke phone ke andar se aati hai, koi site nahi. Auto mein pehle Ladies, phir Standard, phir Gents awaaz chalti hai.</p>
+      <select id="voice-select"></select>
+      <button class="btn-test" onclick="testVoice()">▶️ Awaaz sunke dekho</button>
       <div class="settings-actions">
         <button class="btn-cancel" onclick="closeSettings()">Band Karo</button>
         <button class="btn-save" onclick="saveSettings()">Save</button>
@@ -590,8 +618,41 @@
     function isMale(v) { return MALE_KEYS.some(k => voiceText(v).includes(k)) && !voiceText(v).includes('female'); }
     function isFemale(v) { return !isMale(v) && FEMALE_KEYS.some(k => voiceText(v).includes(k)); }
 
+    const VOICE_STORE = 'dil_ki_baat_voice_v1';
+
+    function fillVoiceSelect() {
+      const sel = document.getElementById('voice-select');
+      const saved = localStorage.getItem(VOICE_STORE) || 'auto';
+      const voices = (window.speechSynthesis.getVoices() || []).filter(v => /^(hi|en[-_]in)/i.test(v.lang));
+      sel.innerHTML = '<option value="auto">🤖 Auto (Ladies → Standard → Gents)</option>';
+      voices.forEach(v => {
+        const tag = isFemale(v) ? '👩 ' : isMale(v) ? '👨 ' : '🔈 ';
+        const o = document.createElement('option');
+        o.value = v.voiceURI;
+        o.textContent = tag + v.name + ' (' + v.lang + ')';
+        sel.appendChild(o);
+      });
+      sel.value = [...sel.options].some(o => o.value === saved) ? saved : 'auto';
+    }
+
+    function testVoice() {
+      const sel = document.getElementById('voice-select');
+      localStorage.setItem(VOICE_STORE, sel.value);
+      const fake = document.createElement('button');
+      toggleSpeakText('Namaste dost! Main Dil Ki Baat hoon. Meri awaaz kaisi lagi?', fake);
+    }
+
     // Returns voices in priority order: 1) Ladies AI  2) Standard/Neutral  3) Gents AI
     function getVoiceCandidates() {
+      const chosen = localStorage.getItem(VOICE_STORE) || 'auto';
+      const allV = window.speechSynthesis.getVoices() || [];
+      const picked = chosen !== 'auto' ? allV.find(v => v.voiceURI === chosen) : null;
+      const auto = getAutoVoiceCandidates();
+      if (picked) return [{ voice: picked, label: isMale(picked) ? 'Gents AI' : isFemale(picked) ? 'Ladies AI' : 'Standard TTS' }].concat(auto);
+      return auto;
+    }
+
+    function getAutoVoiceCandidates() {
       const voices = window.speechSynthesis.getVoices() || [];
       const hindi = voices.filter(v => v.lang.toLowerCase().startsWith('hi'));
       const indianEng = voices.filter(v => v.lang.toLowerCase() === 'en-in' || v.lang.toLowerCase() === 'en_in');
@@ -914,6 +975,7 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       document.getElementById('key-groq').value = k.groq || '';
       document.getElementById('key-mistral').value = k.mistral || '';
       document.getElementById('key-openrouter').value = k.openrouter || '';
+      fillVoiceSelect();
       document.getElementById('settings-modal').style.display = 'flex';
     }
     function closeSettings() {
@@ -927,6 +989,7 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
         openrouter: document.getElementById('key-openrouter').value.trim()
       };
       localStorage.setItem(KEYS_STORE, JSON.stringify(k));
+      localStorage.setItem(VOICE_STORE, document.getElementById('voice-select').value || 'auto');
       closeSettings();
     }
 
