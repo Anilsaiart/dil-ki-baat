@@ -507,9 +507,12 @@
       <input id="key-openrouter" type="password" placeholder="sk-or-..." autocomplete="off" />
       <a class="getkey" href="https://openrouter.ai/settings/keys" target="_blank">🔑 Yahan se free key lo →</a>
 
+      <button class="btn-test" onclick="checkKeys()">🧪 Keys check karo</button>
+      <pre id="key-check-result" style="white-space:pre-wrap;font-size:12px;color:#cbd5e1;margin-top:8px;"></pre>
+
       <hr />
       <h3>🔊 Awaaz (Voice)</h3>
-      <p class="hint">Awaaz aapke phone ke andar se aati hai, koi site nahi. Auto mein pehle Ladies, phir Standard, phir Gents awaaz chalti hai.</p>
+      <p class="hint">Auto: pehle Gemini AI ki Ladies awaaz (Gemini key se), na chale toh phone ki normal awaaz, aakhir mein Gemini AI Gents awaaz.</p>
       <select id="voice-select"></select>
       <button class="btn-test" onclick="testVoice()">▶️ Awaaz sunke dekho</button>
       <div class="settings-actions">
@@ -603,6 +606,7 @@
       speechRate = speedOptions[currentSpeedIndex];
       localStorage.setItem(SPEED_KEY, speechRate);
       speedBtn.textContent = `⚡ ${speechRate}x`;
+      if (currentAudio) currentAudio.playbackRate = speechRate;
     }
 
     // ==========================================
@@ -624,7 +628,11 @@
       const sel = document.getElementById('voice-select');
       const saved = localStorage.getItem(VOICE_STORE) || 'auto';
       const voices = (window.speechSynthesis.getVoices() || []).filter(v => /^(hi|en[-_]in)/i.test(v.lang));
-      sel.innerHTML = '<option value="auto">🤖 Auto (Ladies → Standard → Gents)</option>';
+      sel.innerHTML = '<option value="auto">🤖 Auto (Ladies AI → Phone → Gents AI)</option>' +
+        '<option value="gemini:Kore">👩 Gemini AI Ladies (Kore)</option>' +
+        '<option value="gemini:Aoede">👩 Gemini AI Ladies (Aoede)</option>' +
+        '<option value="gemini:Puck">👨 Gemini AI Gents (Puck)</option>' +
+        '<option value="gemini:Charon">👨 Gemini AI Gents (Charon)</option>';
       voices.forEach(v => {
         const tag = isFemale(v) ? '👩 ' : isMale(v) ? '👨 ' : '🔈 ';
         const o = document.createElement('option');
@@ -646,7 +654,7 @@
     function getVoiceCandidates() {
       const chosen = localStorage.getItem(VOICE_STORE) || 'auto';
       const allV = window.speechSynthesis.getVoices() || [];
-      const picked = chosen !== 'auto' ? allV.find(v => v.voiceURI === chosen) : null;
+      const picked = (chosen !== 'auto' && !chosen.startsWith('gemini:')) ? allV.find(v => v.voiceURI === chosen) : null;
       const auto = getAutoVoiceCandidates();
       if (picked) return [{ voice: picked, label: isMale(picked) ? 'Gents AI' : isFemale(picked) ? 'Ladies AI' : 'Standard TTS' }].concat(auto);
       return auto;
@@ -927,7 +935,7 @@
         reply = result.text; source = result.source;
       } catch (e) {
         reply = generateSmartFriendReply(text);
-        source = 'Offline';
+        source = 'Offline|' + lastAIErrors.join(' • ');
       }
       isThinking = false;
 
@@ -981,6 +989,16 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
     function closeSettings() {
       document.getElementById('settings-modal').style.display = 'none';
     }
+    function saveKeysOnly() {
+      const k = {
+        gemini: document.getElementById('key-gemini').value.trim(),
+        groq: document.getElementById('key-groq').value.trim(),
+        mistral: document.getElementById('key-mistral').value.trim(),
+        openrouter: document.getElementById('key-openrouter').value.trim()
+      };
+      localStorage.setItem(KEYS_STORE, JSON.stringify(k));
+    }
+
     function saveSettings() {
       const k = {
         gemini: document.getElementById('key-gemini').value.trim(),
@@ -993,40 +1011,62 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       closeSettings();
     }
 
-    async function fetchWithTimeout(url, options) {
+    let lastAIErrors = [];
+
+    async function fetchWithTimeout(url, options, ms = AI_TIMEOUT_MS) {
       const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
+      const t = setTimeout(() => ctrl.abort(), ms);
       try {
         const res = await fetch(url, { ...options, signal: ctrl.signal });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.ok) {
+          let body = '';
+          try { const j = await res.json(); body = j?.error?.message || j?.message || JSON.stringify(j); } catch (e) {}
+          throw new Error('HTTP ' + res.status + ' ' + String(body).slice(0, 140));
+        }
         return await res.json();
+      } catch (e) {
+        if (e.name === 'AbortError') throw new Error('Time out (20 sec)');
+        throw e;
       } finally {
         clearTimeout(t);
       }
     }
 
     function recentHistory(messages) {
-      // Last 20 messages, skipping the opening welcome line
       return messages.filter((m, i) => !(i === 0 && m.role === 'ai')).slice(-20);
     }
 
-    async function callGemini(key, model, history) {
-      const contents = history.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
-      const data = await fetchWithTimeout(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-            contents,
-            generationConfig: { temperature: 0.8, maxOutputTokens: 600 }
-          })
-        }
+    // ---- Gemini: try newest models first, remember the one that works
+    const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-4-neon', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'];
+    const GEMINI_OK_KEY = 'dil_ki_baat_gemini_model';
+
+    async function geminiGenerate(key, model, body) {
+      return fetchWithTimeout(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+        { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) }
       );
-      const out = data?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('').trim();
-      if (!out) throw new Error('empty');
-      return out;
+    }
+
+    async function callGeminiChat(key, history) {
+      const contents = history.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
+      const body = { systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] }, contents, generationConfig: { temperature: 0.8, maxOutputTokens: 800 } };
+      const saved = localStorage.getItem(GEMINI_OK_KEY);
+      const models = saved ? [saved].concat(GEMINI_MODELS.filter(m => m !== saved)) : GEMINI_MODELS;
+      let lastErr;
+      for (const model of models) {
+        try {
+          const data = await geminiGenerate(key, model, body);
+          const out = data?.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || '').join('').trim();
+          if (!out) throw new Error('khaali jawaab');
+          localStorage.setItem(GEMINI_OK_KEY, model);
+          return out;
+        } catch (e) {
+          lastErr = e;
+          // Wrong key / quota: no point trying other models
+          if (/API key|API_KEY|PERMISSION|403|401|429/.test(e.message)) break;
+        }
+      }
+      throw lastErr;
     }
 
     async function callOpenAIStyle(url, key, model, history, extraHeaders = {}) {
@@ -1036,47 +1076,96 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       const data = await fetchWithTimeout(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key, ...extraHeaders },
-        body: JSON.stringify({ model, messages, temperature: 0.8, max_tokens: 600 })
+        body: JSON.stringify({ model, messages, temperature: 0.8, max_tokens: 800 })
       });
       const out = data?.choices?.[0]?.message?.content?.trim();
-      if (!out) throw new Error('empty');
+      if (!out) throw new Error('khaali jawaab');
       return out;
+    }
+
+    // ---- Find currently available models automatically (so old model names never break the app)
+    const modelCache = {};
+    async function listModels(url, key) {
+      if (modelCache[url]) return modelCache[url];
+      try {
+        const headers = key ? { 'Authorization': 'Bearer ' + key } : {};
+        const data = await fetchWithTimeout(url, { headers }, 8000);
+        modelCache[url] = (data.data || []).map(m => m.id);
+      } catch (e) { modelCache[url] = []; }
+      return modelCache[url];
+    }
+
+    async function groqModels(key) {
+      const ids = await listModels('https://api.groq.com/openai/v1/models', key);
+      const llama = ids.filter(id => /llama/i.test(id) && !/guard|whisper|tts|prompt/i.test(id));
+      llama.sort((a, b) => (/70b|maverick|scout/i.test(b) ? 1 : 0) - (/70b|maverick|scout/i.test(a) ? 1 : 0));
+      const pick = llama.slice(0, 2);
+      return pick.length ? pick : ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+    }
+
+    async function openrouterModels(key) {
+      const ids = await listModels('https://openrouter.ai/api/v1/models', key);
+      const free = ids.filter(id => id.endsWith(':free'));
+      const llama = free.filter(id => /llama/i.test(id)).slice(0, 1);
+      const mistral = free.filter(id => /mistral/i.test(id)).slice(0, 1);
+      const pick = llama.concat(mistral);
+      return pick.length ? pick : (free.length ? free.slice(0, 2) : ['openrouter/free']);
+    }
+
+    function buildChain(k, history) {
+      const chain = [];
+      if (k.gemini) chain.push({ name: 'Gemini', fn: () => callGeminiChat(k.gemini, history) });
+      if (k.groq) chain.push({ name: 'Llama (Groq)', fn: async () => {
+        const g = 'https://api.groq.com/openai/v1/chat/completions';
+        let err;
+        for (const m of await groqModels(k.groq)) {
+          try { return await callOpenAIStyle(g, k.groq, m, history); } catch (e) { err = e; if (/401|invalid/i.test(e.message)) break; }
+        }
+        throw err;
+      }});
+      if (k.mistral) chain.push({ name: 'Mistral', fn: () => callOpenAIStyle('https://api.mistral.ai/v1/chat/completions', k.mistral, 'mistral-small-latest', history) });
+      if (k.openrouter) chain.push({ name: 'OpenRouter', fn: async () => {
+        const o = 'https://openrouter.ai/api/v1/chat/completions';
+        let err;
+        for (const m of await openrouterModels(k.openrouter)) {
+          try { return await callOpenAIStyle(o, k.openrouter, m, history, { 'X-Title': 'Dil Ki Baat' }); } catch (e) { err = e; if (/401|invalid/i.test(e.message)) break; }
+        }
+        throw err;
+      }});
+      return chain;
     }
 
     async function getAIReply(messages) {
       const k = getKeys();
-      const history = recentHistory(messages);
-      const chain = [];
-
-      if (k.gemini) {
-        chain.push({ name: 'Gemini', fn: () => callGemini(k.gemini, 'gemini-2.5-flash', history) });
-        chain.push({ name: 'Gemini Lite', fn: () => callGemini(k.gemini, 'gemini-2.5-flash-lite', history) });
-      }
-      if (k.groq) {
-        const g = 'https://api.groq.com/openai/v1/chat/completions';
-        chain.push({ name: 'Llama (Groq)', fn: () => callOpenAIStyle(g, k.groq, 'llama-3.3-70b-versatile', history) });
-        chain.push({ name: 'Llama Fast (Groq)', fn: () => callOpenAIStyle(g, k.groq, 'llama-3.1-8b-instant', history) });
-      }
-      if (k.mistral) {
-        chain.push({ name: 'Mistral', fn: () => callOpenAIStyle('https://api.mistral.ai/v1/chat/completions', k.mistral, 'mistral-small-latest', history) });
-      }
-      if (k.openrouter) {
-        const o = 'https://openrouter.ai/api/v1/chat/completions';
-        const h = { 'X-Title': 'Dil Ki Baat' };
-        chain.push({ name: 'Llama (OpenRouter)', fn: () => callOpenAIStyle(o, k.openrouter, 'meta-llama/llama-3.3-70b-instruct:free', history, h) });
-        chain.push({ name: 'Mistral (OpenRouter)', fn: () => callOpenAIStyle(o, k.openrouter, 'mistralai/mistral-small-3.2-24b-instruct:free', history, h) });
-      }
-
+      const chain = buildChain(k, recentHistory(messages));
+      lastAIErrors = [];
+      if (!chain.length) lastAIErrors.push('Koi API key save nahi hai (☰ → API Keys & Awaaz)');
       for (const step of chain) {
         try {
           statusText.textContent = `🟡 Soch raha hoon... (${step.name})`;
           const text = await step.fn();
           return { text, source: step.name };
         } catch (e) {
-          console.warn(step.name + ' fail:', e.message);
+          lastAIErrors.push(step.name + ': ' + e.message);
         }
       }
       throw new Error('all failed');
+    }
+
+    // ---- Settings: check every key and show exact result
+    async function checkKeys() {
+      saveKeysOnly();
+      const box = document.getElementById('key-check-result');
+      box.textContent = '⏳ Check kar raha hoon...';
+      const k = getKeys();
+      const chain = buildChain(k, [{ role: 'user', text: 'Sirf "OK" likho.' }]);
+      if (!chain.length) { box.textContent = '❌ Koi key daali hi nahi hai.'; return; }
+      const lines = [];
+      for (const step of chain) {
+        try { await step.fn(); lines.push('✅ ' + step.name + ' chal raha hai'); }
+        catch (e) { lines.push('❌ ' + step.name + ': ' + e.message); }
+        box.textContent = lines.join('\n');
+      }
     }
 
     function renderUserBubble(text) {
@@ -1128,7 +1217,7 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       if (source) {
         const tag = document.createElement('div');
         tag.className = 'ai-tag';
-        tag.textContent = source === 'Offline' ? '⚠️ Offline jawaab (AI se connect nahi hua)' : '🤖 ' + source;
+        tag.textContent = source.startsWith('Offline') ? '⚠️ AI se connect nahi hua: ' + (source.split('|')[1] || '') : '🤖 ' + source;
         wrapper.appendChild(tag);
       }
       wrapper.appendChild(actionBar);
@@ -1144,22 +1233,115 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       return t.replace(/[*_#`>]/g, '').replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '');
     }
 
-    function toggleSpeakText(text, btnElement) {
-      if (window.speechSynthesis.speaking && activeListenBtn === btnElement) {
+    // ---- Gemini AI voice (real Ladies / Gents neural voice using the Gemini key)
+    const TTS_MODELS = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts', 'gemini-2.5-flash-preview-tts'];
+    const ttsCache = new Map();
+    let currentAudio = null;
+    let speakToken = 0;
+
+    function pcmToWavUrl(b64, rate) {
+      const pcm = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+      const buf = new ArrayBuffer(44 + pcm.length);
+      const v = new DataView(buf);
+      const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + pcm.length, true); w(8, 'WAVE'); w(12, 'fmt ');
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      w(36, 'data'); v.setUint32(40, pcm.length, true);
+      new Uint8Array(buf, 44).set(pcm);
+      return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+    }
+
+    async function geminiTTS(text, voiceName) {
+      const k = getKeys();
+      if (!k.gemini) throw new Error('no gemini key');
+      const cacheKey = voiceName + '|' + text;
+      if (ttsCache.has(cacheKey)) return ttsCache.get(cacheKey);
+      const body = {
+        contents: [{ parts: [{ text: 'Ek pyaare, garam dost ki tarah, natural Hindi lehje mein bolo: ' + text }] }],
+        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } } }
+      };
+      let lastErr;
+      for (const model of TTS_MODELS) {
+        try {
+          const data = await geminiGenerate(k.gemini, model, body);
+          const part = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+          if (!part) throw new Error('no audio');
+          const mt = part.inlineData.mimeType || '';
+          const rate = parseInt((mt.match(/rate=(\d+)/) || [])[1] || '24000', 10);
+          const url = /wav|mpeg|mp3|ogg/.test(mt)
+            ? URL.createObjectURL(new Blob([Uint8Array.from(atob(part.inlineData.data), c => c.charCodeAt(0))], { type: mt }))
+            : pcmToWavUrl(part.inlineData.data, rate);
+          ttsCache.set(cacheKey, url);
+          return url;
+        } catch (e) { lastErr = e; if (/API key|401|403/.test(e.message)) break; }
+      }
+      throw lastErr;
+    }
+
+    function playAudioUrl(url, token) {
+      return new Promise((resolve, reject) => {
+        if (token !== speakToken) return resolve();
+        const a = new Audio(url);
+        a.playbackRate = speechRate;
+        a.preservesPitch = true;
+        currentAudio = a;
+        a.onended = () => resolve();
+        a.onerror = () => reject(new Error('play error'));
+        a.play().catch(reject);
+      });
+    }
+
+    function finishSpeaking(btnElement) {
+      btnElement.classList.remove('playing');
+      btnElement.innerHTML = '🔊 सुनें / ⏹️';
+      if (activeListenBtn === btnElement) activeListenBtn = null;
+      currentAudio = null;
+      setMicState('idle');
+    }
+
+    async function toggleSpeakText(text, btnElement) {
+      if (activeListenBtn === btnElement && (window.speechSynthesis.speaking || currentAudio)) {
         stopSpeech();
         return;
       }
       stopSpeech();
+      const token = ++speakToken;
 
       activeListenBtn = btnElement;
       btnElement.classList.add('playing');
       btnElement.innerHTML = '⏹️ रोकें';
+      const clean = cleanForSpeech(text);
+      const choice = localStorage.getItem(VOICE_STORE) || 'auto';
 
-      const candidates = getVoiceCandidates();
-      speakWithFallback(cleanForSpeech(text), btnElement, candidates, 0);
+      // Plan: list of steps, tried in order
+      const plan = [];
+      if (choice.startsWith('gemini:')) plan.push({ g: choice.split(':')[1] });
+      if (choice === 'auto') plan.push({ g: 'Kore', label: 'Ladies AI' });
+      plan.push({ device: true });
+      if (choice === 'auto') plan.push({ g: 'Puck', label: 'Gents AI' });
+
+      for (const step of plan) {
+        if (token !== speakToken) return;
+        if (step.device) {
+          speakWithFallback(clean, btnElement, getVoiceCandidates(), 0);
+          return;
+        }
+        try {
+          setMicState('speaking', 'Awaaz bana raha hoon...');
+          const url = await geminiTTS(clean, step.g);
+          if (token !== speakToken) return;
+          setMicState('speaking', (step.label || 'Gemini AI') + ' ' + step.g);
+          await playAudioUrl(url, token);
+          if (token === speakToken) finishSpeaking(btnElement);
+          return;
+        } catch (e) {
+          console.warn('Gemini voice fail', e.message);
+          if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+        }
+      }
     }
 
-    // If a voice fails (busy / not found), automatically try the next one in priority
     function speakWithFallback(text, btnElement, candidates, idx) {
       if (idx >= candidates.length || activeListenBtn !== btnElement) {
         stopSpeech();
@@ -1207,6 +1389,8 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
     }
 
     function stopSpeech() {
+      speakToken++;
+      if (currentAudio) { try { currentAudio.pause(); } catch (e) {} currentAudio = null; }
       currentUtterance = null;
       window.speechSynthesis.cancel();
       if (activeListenBtn) {
