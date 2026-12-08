@@ -559,7 +559,7 @@
     const UNLOCK_KEY = "dil_ki_baat_unlocked_v1";
     const HISTORY_KEY = "dil_ki_baat_chats_v1";
     const SPEED_KEY = "dil_ki_baat_speed_v1";
-    const welcomeText = "Aur dost, kaise ho? Sab badhiya? Bolo, kya chal raha hai aaj?";
+    const welcomeText = "Namaskar! Aapka swagat hai. Aaj aapka din kaisa beet raha hai? Jo bhi mann mein ho, nishchint hokar kahiye.";
 
     const lockScreen = document.getElementById('lock-screen');
     const passInput = document.getElementById('pass-input');
@@ -964,7 +964,9 @@ Core Behavior:
 - Kabhi bhi doctor, therapist, ya teacher jaisa sound mat karo. Saamne waale ko ehsaas nahi hona chahiye ki uska treatment ya class chal rahi hai. Ek sacha dost bankar baat karo.
 
 Language:
-- User jis bhasha mein baat kare (Hindi, Hinglish, ya English), usi bhasha aur vibe mein jawaab do. Hindi/Hinglish ho toh Roman Hinglish mein likho.
+- User jis bhasha mein baat kare (Hindi, Hinglish, ya English), usi bhasha mein jawaab do. Hindi/Hinglish ho toh Roman script mein likho.
+- Bhasha hamesha professional, parishkrit (sophisticated) aur shaalin ho: user ko "aap" kaho, kabhi "tu/tera/yaar/bhai" jaise shabd nahi. Shuddh aur sundar shabd chuno (jaise "nishchint", "drishtikon", "aatmavishwas", "sahajta"), par itne bhaari nahi ki samajh na aaye.
+- Lehja ek samajhdaar, sabhya aur bharosemand saathi jaisa ho: garmjoshi bhari, par gambhir aur sammanjanak. English mein ho toh polished, articulate English.
 
 Response Style:
 - Chhote (3-5 line), dil ko chhoone waale, natural paragraphs. Voice mein sunne mein aasaan lage. Markdown, bullet, emoji ki bharmaar mat karo.
@@ -1258,7 +1260,7 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       const cacheKey = voiceName + '|' + text;
       if (ttsCache.has(cacheKey)) return ttsCache.get(cacheKey);
       const body = {
-        contents: [{ parts: [{ text: 'Ek pyaare, garam dost ki tarah, natural Hindi lehje mein bolo: ' + text }] }],
+        contents: [{ parts: [{ text: 'Ek shaant, sabhya aur garmjoshi bhare lehje mein, saaf Hindi uchcharan ke saath bolo: ' + text }] }],
         generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } } }
       };
       let lastErr;
@@ -1457,11 +1459,11 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
     function generateSmartFriendReply(msg) {
       const lower = msg.toLowerCase();
       if (lower.includes('udaas') || lower.includes('mann nahi') || lower.includes('thak') || lower.includes('pareshan')) {
-        return "Yaar, samajh sakta hoon. Kabhi-kabhi dimaag mein bahut kuch ek saath chalta hai. Ek kaam kar, pehle ek gehri saans le aur thoda paani pi. Tu akela nahi hai—bata, kya baat mann ko bhaari kar rahi hai?";
+        return "Main aapki bhavna ko poori tarah samajh sakta hoon. Kabhi-kabhi mann mein anek vichaar ek saath umadte hain. Ek kshan rukiye, ek gehri saans lijiye aur thoda jal pi lijiye. Aap akele nahi hain. Kya baat aapke mann ko bhaari kar rahi hai?";
       } else if (lower.includes('baat') || lower.includes('izzat') || lower.includes('attitude') || lower.includes('confidence')) {
-        return "Dekh dost, asli confidence chillane mein nahi, balki shaant rehkar apni baat rakhne mein hota hai. Badon ki baat pehle poori suno, phir pyaar se apna point rakho—izzat bhi bani rahegi aur baat bhi banegi. Kisse baat karni hai tujhe?";
+        return "Sachcha aatmavishwas ooncha bolne mein nahi, balki shaant aur spasht dhang se apni baat rakhne mein hota hai. Badon ki baat pehle dhairya se suniye, phir vinamrata se apna drishtikon rakhiye. Isse samman bhi bana rahega aur baat bhi banegi. Aap kis se baat karne ki soch rahe hain?";
       }
-      return "Bilkul sahi kaha yaar! Main teri baat samajh raha hoon. Chal thoda aur khul ke bata, aage kya socha hai tune?";
+      return "Aapki baat mahatvapoorn hai. Kripya thoda vistaar se bataiye, taaki main aapki baat ko behtar samajh sakoon. Aage aapne kya socha hai?";
     }
 
     function escapeHTML(str) {
