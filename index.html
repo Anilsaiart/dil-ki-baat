@@ -493,7 +493,7 @@
   <div id="settings-modal">
     <div class="settings-card">
       <h3>⚙️ AI Settings</h3>
-      <p class="hint">Jitni keys daaloge, utne AI backup mein judenge. Ek atke toh agla apne aap jawaab dega. Keys sirf isi phone mein save rehti hain.</p>
+      <p class="hint">✅ Keys daalne ki zaroorat nahi: app apne server se chalta hai. Ye keys sirf extra backup ke liye hain (chahein toh khaali chhod dein).</p>
       <label>1. Gemini API Key (aistudio.google.com)</label>
       <input id="key-gemini" type="password" placeholder="AIza..." autocomplete="off" />
       <a class="getkey" href="https://aistudio.google.com/app/apikey" target="_blank">🔑 Yahan se free key lo →</a>
@@ -956,6 +956,15 @@
     const KEYS_STORE = 'dil_ki_baat_keys_v1';
     const AI_TIMEOUT_MS = 15000;
     const FAST_STORE = 'dil_ki_baat_fast';
+    // Server (Cloudflare Worker) that holds the API keys. Friends need only the password.
+    const PROXY_URL = 'https://dil-ki-baat.anilrochwani26.workers.dev';
+    function hasProxy() { return /^https:\/\//.test(PROXY_URL); }
+    async function proxyCall(path, payload, ms) {
+      return fetchWithTimeout(PROXY_URL.replace(/\/$/, '') + path, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({ password: APP_PASSWORD }, payload))
+      }, ms || 25000);
+    }
 
     // ---- Skip models that recently failed (quota / not found), so we don't waste seconds on them every time
     const SKIP_STORE = 'dil_ki_baat_skip';
@@ -1170,9 +1179,17 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
 
     async function getAIReply(messages) {
       const k = getKeys();
-      const chain = buildChain(k, recentHistory(messages));
       lastAIErrors = [];
-      if (!chain.length) lastAIErrors.push('Koi API key save nahi hai (☰ → API Keys & Awaaz)');
+      if (hasProxy()) {
+        try {
+          statusText.textContent = '🟡 Soch raha hoon...';
+          const r = await proxyCall('/chat', { system: SYSTEM_PROMPT, messages: recentHistory(messages) });
+          if (r && r.text) return { text: r.text, source: r.source || 'Server' };
+          throw new Error(r && r.error || 'khaali jawaab');
+        } catch (e) { lastAIErrors.push('Server: ' + e.message); }
+      }
+      const chain = buildChain(k, recentHistory(messages));
+      if (!chain.length && !hasProxy()) lastAIErrors.push('Koi API key save nahi hai (☰ → API Keys & Awaaz)');
       for (const step of chain) {
         try {
           statusText.textContent = `🟡 Soch raha hoon... (${step.name})`;
@@ -1192,8 +1209,13 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       box.textContent = '⏳ Check kar raha hoon...';
       const k = getKeys();
       const chain = buildChain(k, [{ role: 'user', text: 'Sirf "OK" likho.' }]);
-      if (!chain.length) { box.textContent = '❌ Koi key daali hi nahi hai.'; return; }
       const lines = [];
+      if (hasProxy()) {
+        try { const r = await proxyCall('/chat', { system: 'Reply OK', messages: [{ role: 'user', text: 'OK' }] }); lines.push('✅ Server chal raha hai (' + (r.source || '') + ') — keys ki zaroorat nahi'); }
+        catch (e) { lines.push('❌ Server: ' + e.message); }
+        box.textContent = lines.join('\n');
+      }
+      if (!chain.length) { if (!hasProxy()) box.textContent = '❌ Koi key daali hi nahi hai.'; return; }
       for (const step of chain) {
         try { await step.fn(); lines.push('✅ ' + step.name + ' chal raha hai'); }
         catch (e) { lines.push('❌ ' + step.name + ': ' + e.message); }
@@ -1298,11 +1320,24 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
     }
 
+    function audioToUrl(b64, mt) {
+      const rate = parseInt(((mt || '').match(/rate=(\d+)/) || [])[1] || '24000', 10);
+      return /wav|mpeg|mp3|ogg/.test(mt || '')
+        ? URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: mt }))
+        : pcmToWavUrl(b64, rate);
+    }
+
     async function geminiTTS(text, voiceName) {
       const k = getKeys();
-      if (!k.gemini) throw new Error('no gemini key');
       const cacheKey = voiceName + '|' + text;
       if (ttsCache.has(cacheKey)) return ttsCache.get(cacheKey);
+      if (hasProxy()) {
+        try {
+          const r = await proxyCall('/tts', { text, voice: voiceName }, 14000);
+          if (r && r.data) { const url = audioToUrl(r.data, r.mimeType); ttsCache.set(cacheKey, url); return url; }
+        } catch (e) { if (!k.gemini) throw e; }
+      }
+      if (!k.gemini) throw new Error('no gemini key');
       const body = {
         contents: [{ parts: [{ text: text }] }],
         generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } } }
