@@ -497,7 +497,7 @@
       <label>1. Gemini API Key (aistudio.google.com)</label>
       <input id="key-gemini" type="password" placeholder="AIza..." autocomplete="off" />
       <a class="getkey" href="https://aistudio.google.com/app/apikey" target="_blank">🔑 Yahan se free key lo →</a>
-      <label>2. Groq API Key – Llama (console.groq.com)</label>
+      <label>2. Groq API Key – sabse tez (console.groq.com)</label>
       <input id="key-groq" type="password" placeholder="gsk_..." autocomplete="off" />
       <a class="getkey" href="https://console.groq.com/keys" target="_blank">🔑 Yahan se free key lo →</a>
       <label>3. Mistral API Key (console.mistral.ai)</label>
@@ -507,6 +507,7 @@
       <input id="key-openrouter" type="password" placeholder="sk-or-..." autocomplete="off" />
       <a class="getkey" href="https://openrouter.ai/settings/keys" target="_blank">🔑 Yahan se free key lo →</a>
 
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;"><input id="fast-mode" type="checkbox" style="width:auto;" /> ⚡ Tez mode: Groq pehle (1-2 sec mein jawaab)</label>
       <button class="btn-test" onclick="checkKeys()">🧪 Keys check karo</button>
       <pre id="key-check-result" style="white-space:pre-wrap;font-size:12px;color:#cbd5e1;margin-top:8px;"></pre>
 
@@ -954,6 +955,20 @@
     // ==========================================
     const KEYS_STORE = 'dil_ki_baat_keys_v1';
     const AI_TIMEOUT_MS = 15000;
+    const FAST_STORE = 'dil_ki_baat_fast';
+
+    // ---- Skip models that recently failed (quota / not found), so we don't waste seconds on them every time
+    const SKIP_STORE = 'dil_ki_baat_skip';
+    function skipMap() { try { return JSON.parse(localStorage.getItem(SKIP_STORE) || '{}'); } catch (e) { return {}; } }
+    function isSkipped(model) { const m = skipMap(); return m[model] && m[model] > Date.now(); }
+    function markFail(model, msg) {
+      let ms = 0;
+      if (/429|quota|RESOURCE_EXHAUSTED/i.test(msg)) ms = 60 * 60 * 1000;          // 1 hour
+      else if (/404|not found|does not exist|not supported/i.test(msg)) ms = 7 * 24 * 3600 * 1000; // 7 days
+      if (!ms) return;
+      const m = skipMap(); m[model] = Date.now() + ms; localStorage.setItem(SKIP_STORE, JSON.stringify(m));
+    }
+    function usable(list) { const ok = list.filter(x => !isSkipped(x)); return ok.length ? ok : list; }
 
     const SYSTEM_PROMPT = `Tumhara naam 'Dil Ki Baat' hai. Tum ek 25-saal ke unmarried student ke sabse kareebi, samajhdaar aur bharosemand dost ho. Tumhare paas mann ki samajh, Emotional Intelligence, Personality Development, Positive Attitude, Communication Skills aur Bharatiya Sanskaron (badon ki izzat, tehzeeb aur rishton ki samajh) ka gehra gyaan hai.
 
@@ -985,6 +1000,7 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       document.getElementById('key-groq').value = k.groq || '';
       document.getElementById('key-mistral').value = k.mistral || '';
       document.getElementById('key-openrouter').value = k.openrouter || '';
+      document.getElementById('fast-mode').checked = localStorage.getItem(FAST_STORE) !== '0';
       fillVoiceSelect();
       document.getElementById('settings-modal').style.display = 'flex';
     }
@@ -1010,6 +1026,7 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       };
       localStorage.setItem(KEYS_STORE, JSON.stringify(k));
       localStorage.setItem(VOICE_STORE, document.getElementById('voice-select').value || 'auto');
+      localStorage.setItem(FAST_STORE, document.getElementById('fast-mode').checked ? '1' : '0');
       closeSettings();
     }
 
@@ -1027,7 +1044,7 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
         }
         return await res.json();
       } catch (e) {
-        if (e.name === 'AbortError') throw new Error('Time out (20 sec)');
+        if (e.name === 'AbortError') throw new Error('Time out (' + Math.round(ms / 1000) + ' sec)');
         throw e;
       } finally {
         clearTimeout(t);
@@ -1035,7 +1052,7 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
     }
 
     function recentHistory(messages) {
-      return messages.filter((m, i) => !(i === 0 && m.role === 'ai')).slice(-20);
+      return messages.filter((m, i) => !(i === 0 && m.role === 'ai')).slice(-12);
     }
 
     // ---- Gemini: try newest models first, remember the one that works
@@ -1051,9 +1068,9 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
 
     async function callGeminiChat(key, history) {
       const contents = history.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
-      const body = { systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] }, contents, generationConfig: { temperature: 0.8, maxOutputTokens: 800 } };
+      const body = { systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] }, contents, generationConfig: { temperature: 0.8, maxOutputTokens: 500 } };
       const saved = localStorage.getItem(GEMINI_OK_KEY);
-      const models = saved ? [saved].concat(GEMINI_MODELS.filter(m => m !== saved)) : GEMINI_MODELS;
+      const models = usable(saved ? [saved].concat(GEMINI_MODELS.filter(m => m !== saved)) : GEMINI_MODELS);
       let lastErr;
       const errs = [];
       for (const model of models) {
@@ -1069,6 +1086,7 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
           return out;
         } catch (e) {
           lastErr = e;
+          markFail(model, e.message);
           errs.push(model + ' ' + (/429/.test(e.message) ? 'quota khatam (429)' : e.message.slice(0, 60)));
           // Wrong key: no point trying other models. Quota (429) is per model, so try the next one.
           if (/API key|API_KEY|PERMISSION|403|401/.test(e.message)) break;
@@ -1084,7 +1102,7 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       const data = await fetchWithTimeout(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key, ...extraHeaders },
-        body: JSON.stringify(Object.assign({ model, messages, temperature: 0.8, max_tokens: 800 }, /gpt-oss/.test(model) ? { reasoning_effort: 'low' } : {}))
+        body: JSON.stringify(Object.assign({ model, messages, temperature: 0.8, max_tokens: 500 }, /gpt-oss/.test(model) ? { reasoning_effort: 'low' } : {}))
       });
       const out = data?.choices?.[0]?.message?.content?.trim();
       if (!out) throw new Error('khaali jawaab');
@@ -1128,8 +1146,8 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       if (k.groq) chain.push({ name: 'Groq', fn: async () => {
         const g = 'https://api.groq.com/openai/v1/chat/completions';
         let err;
-        for (const m of await groqModels(k.groq)) {
-          try { return await callOpenAIStyle(g, k.groq, m, history); } catch (e) { err = new Error(m + ': ' + e.message.slice(0, 70)); if (/401|invalid_api_key|Invalid API/i.test(e.message)) break; }
+        for (const m of usable(await groqModels(k.groq))) {
+          try { return await callOpenAIStyle(g, k.groq, m, history); } catch (e) { markFail(m, e.message); err = new Error(m + ': ' + e.message.slice(0, 70)); if (/401|invalid_api_key|Invalid API/i.test(e.message)) break; }
         }
         throw err;
       }});
@@ -1142,6 +1160,11 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
         }
         throw err;
       }});
+      // Tez mode: Groq (fastest) first, then Gemini
+      if (localStorage.getItem(FAST_STORE) !== '0') {
+        const gi = chain.findIndex(c => c.name === 'Groq');
+        if (gi > 0) chain.unshift(chain.splice(gi, 1)[0]);
+      }
       return chain;
     }
 
@@ -1246,6 +1269,19 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
     // ---- Gemini AI voice (real Ladies / Gents neural voice using the Gemini key)
     const TTS_MODELS = ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts', 'gemini-2.5-flash-preview-tts'];
     const ttsCache = new Map();
+    const TTS_OK_KEY = 'dil_ki_baat_tts_model';
+
+    // Split reply into small pieces so the first sentence starts playing quickly
+    function splitForSpeech(t) {
+      const parts = t.match(/[^.!?।\n]+[.!?।]*\s*/g) || [t];
+      const chunks = []; let cur = '';
+      for (const p of parts) {
+        const lim = chunks.length === 0 ? 90 : 220;
+        if ((cur + p).length > lim && cur) { chunks.push(cur.trim()); cur = p; } else cur += p;
+      }
+      if (cur.trim()) chunks.push(cur.trim());
+      return chunks.filter(Boolean);
+    }
     let currentAudio = null;
     let speakToken = 0;
 
@@ -1272,9 +1308,13 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
         generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } } }
       };
       let lastErr;
-      for (const model of TTS_MODELS) {
+      const savedT = localStorage.getItem(TTS_OK_KEY);
+      const order = usable(savedT ? [savedT].concat(TTS_MODELS.filter(m => m !== savedT)) : TTS_MODELS);
+      for (const model of order) {
         try {
-          const data = await geminiGenerate(k.gemini, model, body);
+          const data = await fetchWithTimeout(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+            { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': k.gemini }, body: JSON.stringify(body) }, 9000);
           const part = data?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
           if (!part) throw new Error('no audio');
           const mt = part.inlineData.mimeType || '';
@@ -1283,8 +1323,9 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
             ? URL.createObjectURL(new Blob([Uint8Array.from(atob(part.inlineData.data), c => c.charCodeAt(0))], { type: mt }))
             : pcmToWavUrl(part.inlineData.data, rate);
           ttsCache.set(cacheKey, url);
+          localStorage.setItem(TTS_OK_KEY, model);
           return url;
-        } catch (e) { lastErr = e; if (/API key|401|403/.test(e.message)) break; }
+        } catch (e) { lastErr = e; markFail(model, e.message); if (/API key|401|403|Time out/.test(e.message)) break; }
       }
       throw lastErr;
     }
@@ -1337,15 +1378,30 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
           speakWithFallback(clean, btnElement, getVoiceCandidates(), 0);
           return;
         }
+        const chunks = splitForSpeech(clean);
+        let played = 0;
         try {
           setMicState('speaking', 'Awaaz bana raha hoon...');
-          const url = await geminiTTS(clean, step.g);
-          if (token !== speakToken) return;
-          setMicState('speaking', (step.label || 'Gemini AI') + ' ' + step.g);
-          await playAudioUrl(url, token);
+          let next = geminiTTS(chunks[0], step.g);
+          for (let i = 0; i < chunks.length; i++) {
+            const url = await next;
+            if (token !== speakToken) return;
+            // fetch the next piece while this one plays
+            next = i + 1 < chunks.length ? geminiTTS(chunks[i + 1], step.g) : null;
+            if (next) next.catch(() => {});
+            setMicState('speaking', (step.label || 'Gemini AI') + ' ' + step.g);
+            await playAudioUrl(url, token);
+            played++;
+          }
           if (token === speakToken) finishSpeaking(btnElement);
           return;
         } catch (e) {
+          if (played > 0 && token === speakToken) {
+            // Some audio already played: finish the rest with the phone voice instead of restarting
+            if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+            speakWithFallback(chunks.slice(played).join(' '), btnElement, getVoiceCandidates(), 0);
+            return;
+          }
           console.warn('Gemini voice fail', e.message);
           if (currentAudio) { currentAudio.pause(); currentAudio = null; }
         }
