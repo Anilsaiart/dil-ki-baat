@@ -1260,7 +1260,7 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       const cacheKey = voiceName + '|' + text;
       if (ttsCache.has(cacheKey)) return ttsCache.get(cacheKey);
       const body = {
-        contents: [{ parts: [{ text: 'Ek shaant, sabhya aur garmjoshi bhare lehje mein, saaf Hindi uchcharan ke saath bolo: ' + text }] }],
+        contents: [{ parts: [{ text: text }] }],
         generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } } }
       };
       let lastErr;
