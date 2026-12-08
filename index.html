@@ -953,7 +953,7 @@
     // 8b. AI BRAIN: Gemini -> Groq (Llama) -> Mistral -> OpenRouter -> Offline
     // ==========================================
     const KEYS_STORE = 'dil_ki_baat_keys_v1';
-    const AI_TIMEOUT_MS = 20000;
+    const AI_TIMEOUT_MS = 15000;
 
     const SYSTEM_PROMPT = `Tumhara naam 'Dil Ki Baat' hai. Tum ek 25-saal ke unmarried student ke sabse kareebi, samajhdaar aur bharosemand dost ho. Tumhare paas mann ki samajh, Emotional Intelligence, Personality Development, Positive Attitude, Communication Skills aur Bharatiya Sanskaron (badon ki izzat, tehzeeb aur rishton ki samajh) ka gehra gyaan hai.
 
@@ -1055,20 +1055,26 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       const saved = localStorage.getItem(GEMINI_OK_KEY);
       const models = saved ? [saved].concat(GEMINI_MODELS.filter(m => m !== saved)) : GEMINI_MODELS;
       let lastErr;
+      const errs = [];
       for (const model of models) {
         try {
-          const data = await geminiGenerate(key, model, body);
+          const fast = JSON.parse(JSON.stringify(body));
+          fast.generationConfig.thinkingConfig = /2\.5/.test(model) ? { thinkingBudget: 0 } : { thinkingLevel: 'low' };
+          let data;
+          try { data = await geminiGenerate(key, model, fast); }
+          catch (e1) { if (/thinking/i.test(e1.message)) data = await geminiGenerate(key, model, body); else throw e1; }
           const out = data?.candidates?.[0]?.content?.parts?.filter(p => !p.thought).map(p => p.text || '').join('').trim();
           if (!out) throw new Error('khaali jawaab');
           localStorage.setItem(GEMINI_OK_KEY, model);
           return out;
         } catch (e) {
           lastErr = e;
-          // Wrong key / quota: no point trying other models
-          if (/API key|API_KEY|PERMISSION|403|401|429/.test(e.message)) break;
+          errs.push(model + ' ' + (/429/.test(e.message) ? 'quota khatam (429)' : e.message.slice(0, 60)));
+          // Wrong key: no point trying other models. Quota (429) is per model, so try the next one.
+          if (/API key|API_KEY|PERMISSION|403|401/.test(e.message)) break;
         }
       }
-      throw lastErr;
+      throw new Error(errs.join(' | ') || (lastErr && lastErr.message));
     }
 
     async function callOpenAIStyle(url, key, model, history, extraHeaders = {}) {
@@ -1078,7 +1084,7 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       const data = await fetchWithTimeout(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key, ...extraHeaders },
-        body: JSON.stringify({ model, messages, temperature: 0.8, max_tokens: 800 })
+        body: JSON.stringify(Object.assign({ model, messages, temperature: 0.8, max_tokens: 800 }, /gpt-oss/.test(model) ? { reasoning_effort: 'low' } : {}))
       });
       const out = data?.choices?.[0]?.message?.content?.trim();
       if (!out) throw new Error('khaali jawaab');
@@ -1099,10 +1105,12 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
 
     async function groqModels(key) {
       const ids = await listModels('https://api.groq.com/openai/v1/models', key);
-      const llama = ids.filter(id => /llama/i.test(id) && !/guard|whisper|tts|prompt/i.test(id));
-      llama.sort((a, b) => (/70b|maverick|scout/i.test(b) ? 1 : 0) - (/70b|maverick|scout/i.test(a) ? 1 : 0));
-      const pick = llama.slice(0, 2);
-      return pick.length ? pick : ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+      // Groq free plan (Dec 2026): Llama is enterprise-only, so prefer GPT-OSS and Qwen
+      const pref = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
+      const avail = pref.filter(id => ids.includes(id));
+      const others = ids.filter(id => /gpt-oss|qwen|llama/i.test(id) && !/guard|safeguard|whisper|tts|orpheus|prompt/i.test(id) && !avail.includes(id));
+      const pick = avail.concat(others).slice(0, 3);
+      return pick.length ? pick : pref;
     }
 
     async function openrouterModels(key) {
@@ -1117,11 +1125,11 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
     function buildChain(k, history) {
       const chain = [];
       if (k.gemini) chain.push({ name: 'Gemini', fn: () => callGeminiChat(k.gemini, history) });
-      if (k.groq) chain.push({ name: 'Llama (Groq)', fn: async () => {
+      if (k.groq) chain.push({ name: 'Groq', fn: async () => {
         const g = 'https://api.groq.com/openai/v1/chat/completions';
         let err;
         for (const m of await groqModels(k.groq)) {
-          try { return await callOpenAIStyle(g, k.groq, m, history); } catch (e) { err = e; if (/401|invalid/i.test(e.message)) break; }
+          try { return await callOpenAIStyle(g, k.groq, m, history); } catch (e) { err = new Error(m + ': ' + e.message.slice(0, 70)); if (/401|invalid_api_key|Invalid API/i.test(e.message)) break; }
         }
         throw err;
       }});
@@ -1413,25 +1421,60 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       recognition = new SpeechRecognition();
       recognition.lang = 'hi-IN';
-      recognition.interimResults = false;
+      recognition.interimResults = true;
+      recognition.continuous = false;
 
       recognition.onstart = () => {
         stopSpeech();
-        setMicState('listening');
+        setMicState('listening', 'Boliye... ruk kar 2 second mein bhej dunga');
       };
 
       recognition.onresult = (event) => {
-        userInput.value = event.results[0][0].transcript;
-        sendMessage();
+        let interim = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const t = event.results[i][0].transcript;
+          if (event.results[i].isFinal) micBuffer = (micBuffer + ' ' + t).trim();
+          else interim += t;
+        }
+        userInput.value = (micBuffer + ' ' + interim).trim();
+        lastHeardAt = Date.now();
+        armSilenceTimer();
       };
 
-      recognition.onerror = () => {
-        setMicState('idle');
+      recognition.onerror = (e) => {
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { micSession = false; setMicState('idle'); alert('Mic ki permission dijiye.'); }
       };
 
       recognition.onend = () => {
-        if (micState === 'listening') setMicState('idle');
+        if (!micSession) return;
+        // Android stops after a tiny pause: keep listening until a real 2.2s silence or 90s total
+        if (Date.now() - lastHeardAt < SILENCE_MS && Date.now() - micStartedAt < 90000) {
+          setTimeout(() => { if (micSession) { try { recognition.start(); } catch (e) {} } }, 80);
+        } else {
+          finishMic();
+        }
       };
+    }
+
+    const SILENCE_MS = 2200;
+    let micSession = false, micBuffer = '', lastHeardAt = 0, micStartedAt = 0, silenceTimer = null;
+
+    function armSilenceTimer() {
+      clearTimeout(silenceTimer);
+      silenceTimer = setTimeout(() => {
+        if (micSession && Date.now() - lastHeardAt >= SILENCE_MS - 50) finishMic();
+      }, SILENCE_MS);
+    }
+
+    function finishMic() {
+      if (!micSession) return;
+      micSession = false;
+      clearTimeout(silenceTimer);
+      try { recognition.abort(); } catch (e) {}
+      const text = (userInput.value || micBuffer).trim();
+      micBuffer = '';
+      if (text) { userInput.value = text; sendMessage(); }
+      else setMicState('idle');
     }
 
     function handleMicClick() {
@@ -1448,11 +1491,12 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
         return;
       }
 
-      if (micState === 'listening') {
-        recognition.stop();
-        setMicState('idle');
+      if (micState === 'listening' || micSession) {
+        finishMic();   // tap while listening = send what was said
       } else {
-        recognition.start();
+        micSession = true; micBuffer = ''; userInput.value = '';
+        micStartedAt = Date.now(); lastHeardAt = Date.now();
+        try { recognition.start(); } catch (e) {}
       }
     }
 
