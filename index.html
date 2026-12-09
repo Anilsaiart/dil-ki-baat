@@ -1377,7 +1377,7 @@ BHASHA AUR ANDAAZ:
       const parts = t.match(/[^.!?।\n]+[.!?।]*\s*/g) || [t];
       const chunks = []; let cur = '';
       for (const p of parts) {
-        const lim = chunks.length === 0 ? 140 : 300;
+        const lim = chunks.length === 0 ? 140 : 520;
         if ((cur + p).length > lim && cur) { chunks.push(cur.trim()); cur = p; } else cur += p;
       }
       if (cur.trim()) chunks.push(cur.trim());
@@ -1520,12 +1520,7 @@ BHASHA AUR ANDAAZ:
           for (let i = 0; i < chunks.length; i++) {
             ttsWaiting = true;
             let url;
-            try { url = await withTimeout(next, 15000); }
-            catch (e1) { // one retry of the same piece with the same AI voice before giving up
-              if (token !== speakToken) return;
-              try { url = await withTimeout(geminiTTS(chunks[i], step.g), 15000); } finally { ttsWaiting = false; }
-            }
-            ttsWaiting = false;
+            try { url = await withTimeout(next, i === 0 ? 11000 : 7000); } finally { ttsWaiting = false; }
             if (token !== speakToken) return;
             // fetch the next piece while this one plays
             next = i + 1 < chunks.length ? geminiTTS(chunks[i + 1], step.g) : null;
