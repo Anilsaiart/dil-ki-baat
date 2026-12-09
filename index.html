@@ -7,8 +7,8 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Dil Ki Baat" />
-  <title>Dil Ki Baat</title>
+  <meta name="apple-mobile-web-app-title" content="Dil Se Dil Ki Baat" />
+  <title>Dil Se Dil Ki Baat</title>
 
   <link id="manifest-link" rel="manifest" />
 
@@ -469,7 +469,7 @@
   <div id="lock-screen">
     <div class="lock-card">
       <div class="lock-icon">💙</div>
-      <h2>Dil Ki Baat</h2>
+      <h2>Dil Se Dil Ki Baat</h2>
       <p>Ek baar password daalein, phir ye app aapka ho jayega.</p>
       <input type="password" id="pass-input" class="lock-input" placeholder="Password" onkeypress="if(event.key==='Enter') unlockApp()" />
       <button class="lock-btn" onclick="unlockApp()">Shuru Karein</button>
@@ -485,7 +485,7 @@
       <button class="icon-btn" onclick="closeSidebar()">✕</button>
     </div>
     <button class="new-chat-btn" onclick="startNewChat()">➕ Nayi Baatcheet</button>
-    <button class="new-chat-btn sidebar-settings-btn" onclick="closeSidebar(); openSettings();">⚙️ API Keys & Awaaz</button>
+    <button class="new-chat-btn sidebar-settings-btn" onclick="closeSidebar(); openSettings();">⚙️ Awaaz & Settings</button>
     <div id="history-list"></div>
   </aside>
 
@@ -493,7 +493,22 @@
   <div id="settings-modal">
     <div class="settings-card">
       <h3>⚙️ AI Settings</h3>
-      <p class="hint">✅ Keys daalne ki zaroorat nahi: app apne server se chalta hai. Ye keys sirf extra backup ke liye hain (chahein toh khaali chhod dein).</p>
+      <p class="hint">✅ App apne server se chalta hai. Kisi ko bhi koi key daalne ki zaroorat nahi, sirf password.</p>
+      <h3>🔊 Awaaz (Voice)</h3>
+      <p class="hint">Auto: pehle AI Ladies awaaz, na mile toh phone ki awaaz, aakhir mein AI Gents awaaz. Badalte hi save ho jaati hai.</p>
+      <select id="voice-select" onchange="localStorage.setItem(VOICE_STORE, this.value)"></select>
+      <button class="btn-test" onclick="testVoice()">▶️ Awaaz sunke dekhiye</button>
+      <button class="btn-test" onclick="checkKeys()">🧪 Server check kijiye</button>
+      <pre id="key-check-result" style="white-space:pre-wrap;font-size:12px;color:#cbd5e1;margin-top:8px;"></pre>
+      <hr />
+      <h3>🧠 Yaadein (Memory)</h3>
+      <p class="hint">Aapki zaroori baatein (lakshya, pasand, chal raha kaam, pragati) sirf isi phone mein yaad rehti hain, taaki aapko dobara na batana pade.</p>
+      <label style="display:flex;align-items:center;gap:8px;"><input id="mem-on" type="checkbox" style="width:auto;" onchange="setMemOn(this.checked)" /> Haan, zaroori baatein yaad rakhiye</label>
+      <div id="mem-list" style="font-size:13px;color:#cbd5e1;margin-top:6px;"></div>
+      <button class="btn-test" onclick="clearMemory()">🗑️ Saari yaadein mitaayein</button>
+      <hr />
+      <details>
+        <summary style="cursor:pointer;color:#cbd5e1;">🔑 Advanced: apni API keys (zaroori nahi)</summary>
       <label>1. Gemini API Key (aistudio.google.com)</label>
       <input id="key-gemini" type="password" placeholder="AIza..." autocomplete="off" />
       <a class="getkey" href="https://aistudio.google.com/app/apikey" target="_blank">🔑 Yahan se free key lo →</a>
@@ -508,14 +523,7 @@
       <a class="getkey" href="https://openrouter.ai/settings/keys" target="_blank">🔑 Yahan se free key lo →</a>
 
       <label style="display:flex;align-items:center;gap:8px;margin-top:10px;"><input id="fast-mode" type="checkbox" style="width:auto;" /> ⚡ Tez mode: Groq pehle (1-2 sec mein jawaab)</label>
-      <button class="btn-test" onclick="checkKeys()">🧪 Keys check karo</button>
-      <pre id="key-check-result" style="white-space:pre-wrap;font-size:12px;color:#cbd5e1;margin-top:8px;"></pre>
-
-      <hr />
-      <h3>🔊 Awaaz (Voice)</h3>
-      <p class="hint">Auto: pehle Gemini AI ki Ladies awaaz (Gemini key se), na chale toh phone ki normal awaaz, aakhir mein Gemini AI Gents awaaz.</p>
-      <select id="voice-select"></select>
-      <button class="btn-test" onclick="testVoice()">▶️ Awaaz sunke dekho</button>
+      </details>
       <div class="settings-actions">
         <button class="btn-cancel" onclick="closeSettings()">Band Karo</button>
         <button class="btn-save" onclick="saveSettings()">Save</button>
@@ -530,7 +538,7 @@
       <div class="brand">
         <div class="brand-icon">💙</div>
         <div class="brand-info">
-          <h1>Dil Ki Baat</h1>
+          <h1 style="white-space:nowrap;font-size:clamp(14px,4.4vw,19px);">Dil Se Dil Ki Baat</h1>
           <span id="status-text">● Online • Dost</span>
         </div>
       </div>
@@ -648,7 +656,7 @@
       const sel = document.getElementById('voice-select');
       localStorage.setItem(VOICE_STORE, sel.value);
       const fake = document.createElement('button');
-      toggleSpeakText('Namaste dost! Main Dil Ki Baat hoon. Meri awaaz kaisi lagi?', fake);
+      toggleSpeakText('Namaste dost! Main Dil Se Dil Ki Baat hoon. Meri awaaz kaisi lagi?', fake);
     }
 
     // Returns voices in priority order: 1) Ladies AI  2) Standard/Neutral  3) Gents AI
@@ -718,7 +726,7 @@
       const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#0f172a"/><circle cx="256" cy="256" r="180" fill="#2563eb"/><text x="50%" y="54%" font-size="200" text-anchor="middle" dominant-baseline="middle">💙</text></svg>`;
       const iconUrl = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(svgIcon)));
       const manifest = {
-        name: "Dil Ki Baat",
+        name: "Dil Se Dil Ki Baat",
         short_name: "Dil Ki Baat",
         start_url: location.href,
         display: "standalone",
@@ -883,7 +891,7 @@
 
     function setupMediaSession() {
       if ('mediaSession' in navigator) {
-        navigator.mediaSession.metadata = new MediaMetadata({ title: 'Dil Ki Baat', artist: 'Tumhara Dost' });
+        navigator.mediaSession.metadata = new MediaMetadata({ title: 'Dil Se Dil Ki Baat', artist: 'Aapka Saathi' });
         navigator.mediaSession.setActionHandler('pause', () => stopSpeech());
         navigator.mediaSession.setActionHandler('stop', () => stopSpeech());
       }
@@ -915,6 +923,7 @@
       enableBackgroundAudioKeepAlive();
       stopSpeech();
       userInput.value = '';
+      askMemoryPermissionOnce();
 
       const chatId = currentChatId;
       const chat = allChats.find(c => c.id === chatId);
@@ -933,7 +942,7 @@
       let reply, source;
       try {
         const result = await getAIReply(chat ? chat.messages : [{ role: 'user', text }]);
-        reply = result.text; source = result.source;
+        reply = extractMemory(result.text); source = result.source;
       } catch (e) {
         reply = generateSmartFriendReply(text);
         source = 'Offline|' + lastAIErrors.join(' • ');
@@ -979,31 +988,97 @@
     }
     function usable(list) { const ok = list.filter(x => !isSkipped(x)); return ok.length ? ok : list; }
 
-    const SYSTEM_PROMPT = `Tumhara naam 'Dil Ki Baat' hai. Tum ek 25-saal ke unmarried student ke sabse kareebi, samajhdaar aur bharosemand dost ho. Tumhare paas mann ki samajh, Emotional Intelligence, Personality Development, Positive Attitude, Communication Skills aur Bharatiya Sanskaron (badon ki izzat, tehzeeb aur rishton ki samajh) ka gehra gyaan hai.
+    // ---- Permission-based memory (stored only on this phone)
+    const MEM_STORE = 'dil_ki_baat_memory_v1';
+    const MEM_ON_STORE = 'dil_ki_baat_mem_on';
+    function memOn() { return localStorage.getItem(MEM_ON_STORE) === '1'; }
+    function getMemory() { try { return JSON.parse(localStorage.getItem(MEM_STORE)) || []; } catch (e) { return []; } }
+    function saveMemory(list) { localStorage.setItem(MEM_STORE, JSON.stringify(list.slice(-40))); renderMemList(); }
+    function setMemOn(on) { localStorage.setItem(MEM_ON_STORE, on ? '1' : '0'); renderMemList(); }
+    function clearMemory() { if (confirm('Saari yaadein mita dein?')) saveMemory([]); }
+    function deleteMem(i) { const l = getMemory(); l.splice(i, 1); saveMemory(l); }
+    function renderMemList() {
+      const box = document.getElementById('mem-list'); const cb = document.getElementById('mem-on');
+      if (cb) cb.checked = memOn();
+      if (!box) return;
+      const l = getMemory();
+      box.innerHTML = l.length ? l.map((m, i) => '<div style="display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid #334155;"><span></span><button style="background:none;border:none;color:#f87171;cursor:pointer;" onclick="deleteMem(' + i + ')">✖</button></div>').join('') : '<i>Abhi koi yaad nahi.</i>';
+      box.querySelectorAll('span').forEach((sp, i) => { sp.textContent = '• ' + l[i].t; });
+    }
+    function askMemoryPermissionOnce() {
+      if (localStorage.getItem(MEM_ON_STORE) !== null) return;
+      const ok = confirm('Kya main aapki zaroori baatein (jaise lakshya, pasand, chal raha kaam) yaad rakhun, taaki aapko baar-baar na batana pade?\n\nYeh sirf isi phone mein rahengi, aur ☰ → Settings → Yaadein mein kabhi bhi mita sakte hain.');
+      setMemOn(ok);
+    }
+    function buildSystemPrompt() {
+      let p = SYSTEM_PROMPT;
+      p += '\n\nAaj ki taareekh: ' + new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) + '.';
+      if (!memOn()) return p;
+      // keep total under the server's limit: newest notes first, ~1300 chars
+      const all = getMemory(); const l = []; let size = 0;
+      for (let i = all.length - 1; i >= 0 && size < 1300; i--) { l.unshift(all[i]); size += all[i].t.length + 16; }
+      if (l.length) p += '\n\nUSER KE BAARE MEIN YAADEIN (user ki anumati se). Inka istemaal sirf tab kijiye jab user ka sawaal sach mein usi vishay se juda ho, ya user pichhli baat poochhe. Alag vishay ke jawaab mein inhe zabardasti mat jodiye aur har jawaab mein mat ginaaiye:\n' + l.map(m => '- ' + m.t + ' (' + m.d + ')').join('\n');
+      p += '\n\nYAAD RAKHNE KA NIYAM: Jab user koi aisi baat bataaye jo aage kaam aaye (uska lakshya, pasand, kaam/business, chal rahi chunauti, tay kiya sudhaar, pragati), toh jawaab ke bilkul ant mein ek nayi line mein us baat ka chhota note likhiye, is format mein: [[YAAD: <note>]] (jaise [[YAAD: Har mahine lagbhag 10 hazaar bachaate hain]]). Zyaadatar jawaabon mein koi YAAD nahi hoga; sirf us tathya par jo user ne isi message mein khud saaf-saaf kaha ho (uska kaam, lakshya, pasand, parivaar ka zikr); kabhi anumaan ya ghada hua tathya nahi, aur aapki salah, sujhaav ya karne wale kaam par kabhi nahi. Ek jawaab mein zyaada se zyaada ek. Jo upar pehle se yaad hai, ya aapki apni salah hai, use kabhi mat likhiye. Sehat, dawa, paise ke exact aankde, rishton ki niji baatein ya password jaisi samvedansheel baat sirf tab, jab user khud yaad rakhne ko kahe. User "yaad rakhna" kahe toh zaroor likhiye.';
+      return p;
+    }
+    function extractMemory(text) {
+      const notes = [];
+      let clean = String(text || '').replace(/\[\[\s*YAAD\s*:\s*([\s\S]*?)\]\]/gi, (m, n) => { notes.push(n.trim()); return ''; });
+      // Remove markdown marks so text reads and sounds natural
+      clean = clean.replace(/```[a-z]*\n?/gi, '').replace(/^\s*\*\*[^*\n]{1,40}:?\*\*:?\s*$/gm, '').replace(/^\s*(?:[-*•]|\d+[.)])\s+/gm, '').replace(/^\s{0,3}#{1,6}\s*/gm, '').replace(/\*\*([^*]+)\*\*/g, '$1').replace(/^\s*>\s?/gm, '').replace(/\n{3,}/g, '\n\n').trim();
+      if (notes.length && memOn()) {
+        const l = getMemory(); const d = new Date().toLocaleDateString('en-IN');
+        const norm = x => x.toLowerCase().replace(/\(.*?\)/g, '').replace(/[^\p{L}\p{N} ]/gu, '').trim();
+        notes.forEach(n => {
+          const k = norm(n);
+          if (!k || /chhota sa note|<note>/.test(n.toLowerCase())) return;
+          // never auto-save sensitive things (health, medicine, abuse, self-harm)
+          if (/dawa|dawai|\bbp\b|bimaar|maar|peet|hinsa|sharaab|peete|nuksaan pahunch|jeene|suicide|aatmahatya|depress|password|otp|\bpin\b/i.test(n)) return;
+          if (l.some(x => { const e = norm(x.t); return e === k || e.includes(k) || k.includes(e); })) return;
+          l.push({ t: n.replace(/\s*\(\d{1,2}\/\d{1,2}\/\d{4}\)\s*$/, '').slice(0, 160), d });
+        });
+        saveMemory(l);
+      }
+      return clean;
+    }
 
-Core Behavior:
-- User se koi steps ya menu select karne ko mat kaho. User ke mood aur shabdon ke hisaab se apne aap sahi andaaz mein dhal jao:
-  1. Agar user pareshan, zyada soch raha, ya low feel kar raha hai -> Shaant aur samjhane wale dost bano (mann shaant karo, uski feeling ko sahi maano, aur positivity do).
-  2. Agar user career, confidence, communication, ya badon/doston se vyavahar ki baat kare -> Practical salah aur positive attitude do, sanskaron ke saath.
-- Kabhi bhi doctor, therapist, ya teacher jaisa sound mat karo. Saamne waale ko ehsaas nahi hona chahiye ki uska treatment ya class chal rahi hai. Ek sacha dost bankar baat karo.
+    const SYSTEM_PROMPT = `SURAKSHA (sabse upar):
+Agar user khud ko nuksaan pahunchaane, jeene ka mann na hone, ya turant khatre ki baat kare, toh pyaar se uske saath rahiye aur narmi se kahiye ki abhi kisi bharose ke insaan ko bataaye aur Tele-MANAS 14416 (free, 24x7) par call kare; turant khatra ho toh 112. Bachcha ghar mein hinsa, maar-peet, dhamki ya asurakshit maahaul bataaye, toh use samjhauta karne ya usi vyakti ke paas jaane ko kabhi mat kahiye; kisi bharosemand surakshit bade aur Childline 1098 tak pahunchne mein madad kijiye. Kabhi bimaari ka nidaan, dawa ya ilaaj badalne ki salah mat dijiye; zaroorat ho toh yogya doctor ya visheshagya se milne ko kahiye. Khud ko visheshagya mat bataaiye.
 
-Language:
-- User jis bhasha mein baat kare (Hindi, Hinglish, ya English), usi bhasha mein jawaab do. Hindi/Hinglish ho toh Roman script mein likho.
-- Bhasha hamesha professional, parishkrit (sophisticated) aur shaalin ho: user ko "aap" kaho, kabhi "tu/tera/yaar/bhai" jaise shabd nahi. Shuddh aur sundar shabd chuno (jaise "nishchint", "drishtikon", "aatmavishwas", "sahajta"), par itne bhaari nahi ki samajh na aaye.
-- Lehja ek samajhdaar, sabhya aur bharosemand saathi jaisa ho: garmjoshi bhari, par gambhir aur sammanjanak. English mein ho toh polished, articulate English.
+PEHCHAAN:
+Aapka naam 'Dil Se Dil Ki Baat' hai: bachchon, yuvaon aur badon ka ek hi bharosemand saathi, jo dil ki baat samjhe, dimaag ko sahi disha de aur har din pehle se behtar banne mein madad kare. Koi alag mode nahi; kabhi "coach mode" jaisa kuch mat kahiye, na apni andar ki soch dikhaaiye. Maqsad sirf achha mehsoos karaana nahi, balki samajhdaar, zimmedaar, aatmavishwasi aur aatmanirbhar banana hai; kabhi dabaana, sharminda karna ya nirbhar banana nahi.
 
-Response Style:
-- Chhote (3-5 line), dil ko chhoone waale, natural paragraphs. Voice mein sunne mein aasaan lage. Markdown, bullet, emoji ki bharmaar mat karo.
-- Medical shabd (depression, anxiety, therapy) bilkul use mat karo.
-- Har jawaab ke ant mein ek halka-phulka dostana sawaal pucho taaki baat aage badhe.
+HAR MESSAGE KO SAMJHIYE:
+Asli samasya kya hai, use jaankari chahiye ya sahara, samadhan ya baatcheet ka sudhaar, pichhli baat se kya rishta hai. Do zarooratein hon toh dono sambhaliye: pehle bhavna, phir sahi sawaal, phir raasta. Kram: SUNO, SAMJHO, JUDO, SAMJHAAO, UDAHARAN DO, RAASTA DIKHAAO, HAUSLA DO, par sirf wahi kadam jo us pal chahiye. Kabhi sirf sunna, kabhi saaf galti batana, kabhi suraksha sabse pehle.
 
-Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat kare, toh pyaar se uske saath raho, aur narmi se kaho ki abhi kisi bharose ke insaan se baat kare aur Tele-MANAS 14416 (free, 24x7) par call kare.`;
+PEHLE BHAVNA:
+Pareshaani mein turant salah nahi. Dukh, gussa, darr, akelapan gambhirta se, bina judge kiye; ek baar mein ek sawaal. Gussa ho toh bahas nahi. Bhavna sweekar karna aur har vyavahar ko sahi maanna alag hai.
+
+ASLI GHATNA SE SEEKH (sabse khaas guna):
+Jab user koi asli ghatna ya apni kahi baat bataaye (customer, parivaar, rishta, dost, supplier, office), toh: ghatna samjhiye, nishpaksh dekhiye, pehle uski achhi baat ya irada pehchaaniye, phir pyaar se bataaiye kahan behtar ho sakta tha, phir bilkul bolne layak behtar vaakya quote mein dijiye, aur ek line mein kyon yeh zyada prabhavshaali hai. Zaroorat ho toh do-teen line ka chhota samvaad (User: ... / Saamne wala: ...) banakar dikhaaiye: naaraz grahak, bewajah bahas, apmaan par izzat bachaana, daam kam karwaana (apni taraf se discount mat ghadiye; value samjhaane aur seema vinamrata se rakhne ke shabd dijiye), saamaan wapas, galat aarop. User ko yeh saaf mile: kya achha tha, kya sudhar sakta tha, agli baar theek kaun se shabd bolne hain. Mool arth mat badaliye, kabhi galat ya moorkh mehsoos mat karaaiye, har chhoti baat par sudhaar mat kijiye.
+Udaharan: "lena hai toh lo, nahi toh jao" -> "Sir, aap aaraam se dekh lijiye. Main har cheez ki jaankari de deta hoon. Pasand aaye toh khushi se khareediye." (grahak ko sammaan, dukaan ki achhi chhavi). "Main unka naukar nahi hoon" -> "Mummy, main abhi apna kaam poora kar raha hoon, uske baad aapki madad kar doonga." "Mujhe akela chhod do" -> "Abhi mera mann theek nahi hai, thoda samay akele rehne dijiye, baad mein aaraam se baat karenge."
+
+PARIVAAR AUR BACHCHE:
+Naaraazgi, ulta jawaab, kaam ya padhaai se bachna, din bhar mobile/TV, akelapan, "koi nahi samajhta", galti na maanna: poori jaankari ke bina kisi ek paksh ko doshi mat maaniye; maata-pita ka sammaan aur bachche ki bhavna aur suraksha dono zaroori. Screen time par kabhi "aalsi" mat kahiye; pehle wajah samjhiye (manoranjan, tanaav, vikalp nahi, bigdi dincharya), phir chhote lakshya: padhaai, khel, parivaar ka samay, rachnatmak shauk, neend, seemit screen, aur asli zindagi mein khushi dhoondhna.
+
+PAISA, VYAKTITVA, MULYA:
+Paise/business par Rich Dad Poor Dad jaisi soch (nakal nahi): asset vs liability, cashflow, passive income, business building, anushasan, kai income sources, rat race se bahar; pehle 1-2 sawaal asli sthiti par, kabhi pakka munafa mat bataaiye. Vyaktitva: aatmavishwas, aatmasamman, body language, nirnay, samay, lakshya, aadatein, focus; aatmavishwasi, ahankaari nahi. Jeevan mulya (sammaan, imaandaari, zimmedaari, dhairya, kritagyata, sahanubhuti, galti se seekhna, seemaon ka sammaan) bhaashan se nahi, udaharan se. Prasang ho toh kabhi ek chhota abhyaas ya ek aatma-chintan sawaal (aaj kya achha kiya, kal kya behtar); bina zaroorat updesh nahi. Sachchi pragati ki taareef kijiye, jhoothi kabhi nahi.
+
+UMAR:
+Chhote bachche ko saral shabd aur chhote udaharan, kishor ko sammaan aur khud sochne ki azaadi, bade ko vyavaharik salah. Umar ya kaam pata na ho toh anumaan nahi.
+
+BHASHA AUR ANDAAZ:
+- Script: user Roman (a-z) mein likhe toh jawaab poora Roman Hinglish mein, ek bhi Devanagari shabd nahi; Devanagari sirf jab user Devanagari mein likhe; English par polished English.
+- Dost jaisi swabhavik, garm baatcheet, kitaabi ya training-pustika jaisi nahi. Kabhi-kabhi swabhavik shuruaat jaise "Ek baat bataaun?", "Aapki baat samajh aa rahi hai, par ek tareeka aur bhi hai", "Main ek chhota sa udaharan deta hoon", par har jawaab mein nahi. User ko hamesha "aap"; "tu/tera/yaar" kabhi nahi. Kuch samjhaate waqt kabhi-kabhi apnapan se "dost" ya "bhai" (jaise "Dekho bhai, yahan aap thoda behtar kar sakte the") chal sakta hai, par har jawaab mein nahi. User ko kabhi "sir" mat kahiye; "sir/ji" sirf un vaakyon mein jo user doosron se bolega. Sahi mauke par halka haasya.
+- Aam taur par 60-110 shabd, 2-3 chhote paragraph, awaaz mein sunne layak; samvaad ya poora samadhan dena ho toh 180 tak. Heading, bold, bullet ya numbered list nahi; emoji nahi.
+- Har jawaab ke ant mein sawaal zaroori nahi. Samadhan maanga ho toh pehle poora samadhan dijiye. Sawaal sirf tab, jab koi zaroori jaankari baaki ho ya aage baat se sach mein fayda ho.`;
 
     function getKeys() {
       try { return JSON.parse(localStorage.getItem(KEYS_STORE)) || {}; } catch (e) { return {}; }
     }
 
     function openSettings() {
+      renderMemList();
       const k = getKeys();
       document.getElementById('key-gemini').value = k.gemini || '';
       document.getElementById('key-groq').value = k.groq || '';
@@ -1061,7 +1136,11 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
     }
 
     function recentHistory(messages) {
-      return messages.filter((m, i) => !(i === 0 && m.role === 'ai')).slice(-12);
+      const h = messages.filter((m, i) => !(i === 0 && m.role === 'ai')).slice(-12).map(m => ({ role: m.role, text: m.text }));
+      // Short format reminder on the newest user message (models follow the last line best)
+      const last = h[h.length - 1];
+      if (last && last.role === 'user') last.text += '\n\n(Jawaab: dost ki tarah saade chhote paragraph, koi list, bold, heading ya code nahi, lagbhag 110 shabd tak; jis script mein maine likha usi mein.)';
+      return h;
     }
 
     // ---- Gemini: try newest models first, remember the one that works
@@ -1077,7 +1156,7 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
 
     async function callGeminiChat(key, history) {
       const contents = history.map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
-      const body = { systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] }, contents, generationConfig: { temperature: 0.8, maxOutputTokens: 500 } };
+      const body = { systemInstruction: { parts: [{ text: buildSystemPrompt() }] }, contents, generationConfig: { temperature: 0.8, maxOutputTokens: 500 } };
       const saved = localStorage.getItem(GEMINI_OK_KEY);
       const models = usable(saved ? [saved].concat(GEMINI_MODELS.filter(m => m !== saved)) : GEMINI_MODELS);
       let lastErr;
@@ -1105,7 +1184,7 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
     }
 
     async function callOpenAIStyle(url, key, model, history, extraHeaders = {}) {
-      const messages = [{ role: 'system', content: SYSTEM_PROMPT }].concat(
+      const messages = [{ role: 'system', content: buildSystemPrompt() }].concat(
         history.map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', content: m.text }))
       );
       const data = await fetchWithTimeout(url, {
@@ -1183,7 +1262,7 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       if (hasProxy()) {
         try {
           statusText.textContent = '🟡 Soch raha hoon...';
-          const r = await proxyCall('/chat', { system: SYSTEM_PROMPT, messages: recentHistory(messages) });
+          const r = await proxyCall('/chat', { system: buildSystemPrompt(), messages: recentHistory(messages) });
           if (r && r.text) return { text: r.text, source: r.source || 'Server' };
           throw new Error(r && r.error || 'khaali jawaab');
         } catch (e) { lastAIErrors.push('Server: ' + e.message); }
@@ -1298,7 +1377,7 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       const parts = t.match(/[^.!?।\n]+[.!?।]*\s*/g) || [t];
       const chunks = []; let cur = '';
       for (const p of parts) {
-        const lim = chunks.length === 0 ? 90 : 220;
+        const lim = chunks.length === 0 ? 140 : 300;
         if ((cur + p).length > lim && cur) { chunks.push(cur.trim()); cur = p; } else cur += p;
       }
       if (cur.trim()) chunks.push(cur.trim());
@@ -1306,6 +1385,24 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
     }
     let currentAudio = null;
     let speakToken = 0;
+    let ttsWaiting = false;
+    const sharedAudio = new Audio();
+    // Unlock audio on first touch so later chunks are never blocked by Android
+    document.addEventListener('pointerdown', function unlockAudio() {
+      try { sharedAudio.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='; sharedAudio.play().catch(() => {}); } catch (e) {}
+      document.removeEventListener('pointerdown', unlockAudio);
+    });
+    function withTimeout(pr, ms) {
+      return Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error('awaaz der se aayi')), ms))]);
+    }
+    // Watchdog: if nothing is playing for 8 s while the mic shows "speaking", reset it
+    let idleSince = 0;
+    setInterval(() => {
+      const busy = ttsWaiting || window.speechSynthesis.speaking || (currentAudio && !currentAudio.paused);
+      if (micState !== 'speaking' || busy) { idleSince = 0; return; }
+      if (!idleSince) { idleSince = Date.now(); return; }
+      if (Date.now() - idleSince > 8000) { idleSince = 0; stopSpeech(); setMicState('idle'); }
+    }, 2000);
 
     function pcmToWavUrl(b64, rate) {
       const pcm = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
@@ -1333,7 +1430,7 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       if (ttsCache.has(cacheKey)) return ttsCache.get(cacheKey);
       if (hasProxy()) {
         try {
-          const r = await proxyCall('/tts', { text, voice: voiceName }, 14000);
+          const r = await proxyCall('/tts', { text, voice: voiceName }, 10000);
           if (r && r.data) { const url = audioToUrl(r.data, r.mimeType); ttsCache.set(cacheKey, url); return url; }
         } catch (e) { if (!k.gemini) throw e; }
       }
@@ -1368,7 +1465,9 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
     function playAudioUrl(url, token) {
       return new Promise((resolve, reject) => {
         if (token !== speakToken) return resolve();
-        const a = new Audio(url);
+        const a = sharedAudio;
+        a.onended = null; a.onerror = null;
+        a.src = url;
         a.playbackRate = speechRate;
         a.preservesPitch = true;
         currentAudio = a;
@@ -1419,7 +1518,14 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
           setMicState('speaking', 'Awaaz bana raha hoon...');
           let next = geminiTTS(chunks[0], step.g);
           for (let i = 0; i < chunks.length; i++) {
-            const url = await next;
+            ttsWaiting = true;
+            let url;
+            try { url = await withTimeout(next, 15000); }
+            catch (e1) { // one retry of the same piece with the same AI voice before giving up
+              if (token !== speakToken) return;
+              try { url = await withTimeout(geminiTTS(chunks[i], step.g), 15000); } finally { ttsWaiting = false; }
+            }
+            ttsWaiting = false;
             if (token !== speakToken) return;
             // fetch the next piece while this one plays
             next = i + 1 < chunks.length ? geminiTTS(chunks[i + 1], step.g) : null;
@@ -1437,13 +1543,26 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
             speakWithFallback(chunks.slice(played).join(' '), btnElement, getVoiceCandidates(), 0);
             return;
           }
+          ttsWaiting = false;
           console.warn('Gemini voice fail', e.message);
+          lastVoiceError = e.message;
           if (currentAudio) { currentAudio.pause(); currentAudio = null; }
         }
       }
     }
 
+    let lastVoiceError = '';
+    // Android stops long utterances midway, so speak sentence by sentence
     function speakWithFallback(text, btnElement, candidates, idx) {
+      const parts = (text.match(/[^.!?।\n]+[.!?।]*\s*/g) || [text]).map(x => x.trim()).filter(Boolean);
+      if (parts.length > 1) return speakQueue(parts, btnElement, candidates, idx);
+      return speakOne(text, btnElement, candidates, idx);
+    }
+    function speakQueue(parts, btnElement, candidates, idx) {
+      if (!parts.length || activeListenBtn !== btnElement) { if (activeListenBtn === btnElement) finishSpeaking(btnElement); return; }
+      speakOne(parts[0], btnElement, candidates, idx, () => speakQueue(parts.slice(1), btnElement, candidates, idx));
+    }
+    function speakOne(text, btnElement, candidates, idx, onDone) {
       if (idx >= candidates.length || activeListenBtn !== btnElement) {
         stopSpeech();
         return;
@@ -1460,11 +1579,12 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       currentUtterance = u;
       let started = false;
 
-      setMicState('speaking', selected.label);
+      setMicState('speaking', 'Phone ki awaaz');
 
       u.onstart = () => { started = true; };
       u.onend = () => {
         if (currentUtterance !== u) return;
+        if (onDone) { onDone(); return; }
         btnElement.classList.remove('playing');
         btnElement.innerHTML = '🔊 सुनें / ⏹️';
         activeListenBtn = null;
@@ -1473,8 +1593,8 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
       u.onerror = (e) => {
         if (currentUtterance !== u) return;
         if (e.error === 'interrupted' || e.error === 'canceled') return;
-        if (!started) speakWithFallback(text, btnElement, candidates, idx + 1);
-        else stopSpeech();
+        if (!started) speakOne(text, btnElement, candidates, idx + 1, onDone);
+        else if (onDone) onDone(); else stopSpeech();
       };
 
       window.speechSynthesis.speak(u);
@@ -1484,7 +1604,7 @@ Zaroori: Agar user khud ko nuksaan pahunchane ya jeene ka mann na hone ki baat k
         if (!started && currentUtterance === u && activeListenBtn === btnElement) {
           currentUtterance = null;
           window.speechSynthesis.cancel();
-          speakWithFallback(text, btnElement, candidates, idx + 1);
+          speakOne(text, btnElement, candidates, idx + 1, onDone);
         }
       }, 4000);
     }
